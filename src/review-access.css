@@ -1,0 +1,78 @@
+/* Review access states (web + mobile): visible reviews, blurred preview, and inviting unlock cards. */
+.ra-list { display: grid; gap: 12px; }
+.ra-review { border: 1px solid #e2e8e4; border-radius: 14px; background: #fff; }
+.ra-review__open { display: grid; width: 100%; gap: 8px; padding: 16px 18px; border: 0; border-radius: inherit; background: transparent; color: #17291f; font: inherit; text-align: left; cursor: pointer; }
+.ra-review__open:hover { background: #fafcfa; }
+.ra-review__open:focus-visible { outline: 3px solid #76caa0; outline-offset: 2px; }
+.ra-review header, .ra-story header { display: flex; align-items: center; gap: 10px; }
+.ra-review header > span:nth-child(2), .ra-story header > span:nth-child(2) { flex: 1; min-width: 0; }
+.ra-review header strong, .ra-story header strong { display: block; font-size: 13px; }
+.ra-review header small, .ra-story header small { display: block; margin-top: 2px; color: #6b7a70; font-size: 11px; }
+.ra-avatar { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #eef5f0; color: #2f7a4b; font-size: 13px; }
+.ra-stars { display: inline-flex; gap: 2px; color: #c49537; font-size: 11px; white-space: nowrap; }
+.ra-review h3 { margin: 4px 0 0; font-size: 15px; letter-spacing: -.01em; }
+.ra-review p { display: -webkit-box; margin: 0; overflow: hidden; color: #52685a; font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ra-review__more { color: #1f7a4d; font-size: 12px; font-weight: 750; }
+
+/* Locked area: the next reviews stay visible, softly blurred, beneath the invitation. */
+.ra-locked { position: relative; margin-top: 12px; }
+.ra-ghosts { display: grid; gap: 12px; filter: blur(5px); opacity: .55; pointer-events: none; user-select: none; -webkit-mask-image: linear-gradient(#000 20%, transparent 95%); mask-image: linear-gradient(#000 20%, transparent 95%); }
+.ra-invite { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; width: min(94%, 520px); margin: -150px auto 0; padding: 22px 22px 18px; border: 1px solid #d7e6dc; border-radius: 18px; background: rgba(255, 255, 255, .97); box-shadow: 0 18px 44px rgba(16, 36, 24, .14); color: #17291f; text-align: center; }
+.ra-invite__icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: #e3f6d0; color: #24502f; font-size: 18px; }
+.ra-invite__eyebrow { color: #2f7a4b; font-size: 10px; font-weight: 900; letter-spacing: .12em; }
+.ra-invite h3 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.02em; }
+.ra-invite p { max-width: 420px; margin: 0; color: #52685a; font-size: 13px; line-height: 1.55; }
+.ra-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-top: 6px; padding: 0 20px; border: 0; border-radius: 12px; background: #136b46; color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.ra-cta:hover { background: #0f5a3a; }
+.ra-link { padding: 6px; border: 0; background: transparent; color: #1f7a4d; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+/* Give-to-get offer for members who haven't reviewed yet. */
+.ra-invite--give { border-color: #caf467; background: linear-gradient(180deg, #fbfff3, #fff 55%); }
+.ra-invite__count { display: grid; justify-items: center; padding: 8px 16px; border-radius: 14px; background: #102418; color: #caf467; line-height: 1; }
+.ra-invite__count b { font-size: 26px; font-weight: 900; letter-spacing: -.03em; }
+.ra-invite__count small { margin-top: 3px; color: #cfe3d6; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ra-trade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 420px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ra-trade li { display: grid; justify-items: center; gap: 3px; padding: 10px; border-radius: 12px; background: #f1f7f2; color: #17291f; font-size: 12px; font-weight: 750; }
+.ra-trade li i { color: #2f7a4b; }
+.ra-trade li small { color: #6b7a70; font-size: 11px; font-weight: 500; }
+
+/* Compact invite (program page preview). */
+.ra-invite--compact { position: static; display: flex; width: 100%; align-items: center; gap: 12px; margin: 12px 0 0; padding: 14px; box-shadow: none; text-align: left; }
+.ra-invite--compact .ra-invite__icon { width: 38px; height: 38px; font-size: 15px; }
+.ra-invite--compact p { flex: 1; font-size: 12px; }
+.ra-invite--compact .ra-cta { min-height: 40px; margin: 0; padding: 0 14px; font-size: 13px; }
+.ra-footnote { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: #2f7a4b; font-size: 12px; font-weight: 700; }
+
+/* Single review + guest invitation. */
+.ra-story { display: grid; gap: 10px; padding: 20px; border: 1px solid #e2e8e4; border-radius: 16px; background: #fff; color: #17291f; }
+.ra-story h2 { margin: 6px 0 0; font-size: 22px; letter-spacing: -.02em; }
+.ra-story p { margin: 0; color: #3f5447; font-size: 14px; line-height: 1.65; }
+.ra-story footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.ra-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #e9f2e2; color: #476b3a; font-size: 11px; font-weight: 700; }
+.ra-badge--soft { background: #f1f4f1; color: #52685a; }
+.ra-story-invite { display: grid; justify-items: center; gap: 10px; padding: 26px 20px; text-align: center; }
+.ra-story-invite h2 { margin: 0; font-size: 22px; line-height: 1.2; letter-spacing: -.02em; }
+.ra-story-invite p { max-width: 420px; margin: 0; color: #52685a; font-size: 14px; line-height: 1.55; }
+
+/* Web dialog shell for a single review. */
+.ra-dialog { width: min(560px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 20px; box-shadow: 0 30px 80px rgba(16, 29, 25, .35); }
+.ra-dialog::backdrop { background: rgba(10, 22, 15, .5); }
+.ra-dialog__close { position: absolute; top: 10px; right: 10px; display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: #f1f4f1; color: #52685a; cursor: pointer; }
+.ra-dialog .ra-story { border: 0; padding: 26px; }
+
+@media (max-width: 560px) {
+  .ra-invite { width: 100%; padding: 18px 14px 14px; }
+  .ra-invite h3 { font-size: 18px; }
+  .ra-trade { grid-template-columns: 1fr; }
+}
+
+/* Web "Continue as guest" entry points */
+.auth-guest { margin-top: 10px; }
+.onboarding__top .onboarding-guest { margin-right: auto; margin-left: 4px; color: #52685a; }
+
+/* Guest previews on Home / Explore / Community (web: items blurred in place). */
+.ra-ghost-item { filter: blur(5px); opacity: .5; pointer-events: none; user-select: none; }
+.ra-ghost-item.ra-ghost-last { -webkit-mask-image: linear-gradient(#000 10%, transparent 90%); mask-image: linear-gradient(#000 10%, transparent 90%); }
+.ra-invite--overlay { margin-top: -170px; margin-bottom: 24px; }
+.ra-locked:not(:has(.ra-ghosts)) .ra-invite { margin-top: 0; }
+.is-guest .post-composer, .is-guest .journey-strip, .is-guest .member-hero__proof, .is-guest .hero-ai-orb { display: none !important; }

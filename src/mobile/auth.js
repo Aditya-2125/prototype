@@ -1,6 +1,6 @@
 /** Simulated account flows. Passwords never leave the form or enter storage. */
 export function createAuth(api) {
-  const { state, esc, icon, img, button, go, save, toast, startOnboarding } =
+  const { state, esc, icon, img, button, go, save, toast, socialSignup } =
     api;
   const draft = () => state.authDraft || { name: "", email: "" };
   const intro = (kicker, title, copy) =>
@@ -279,7 +279,7 @@ export function createAuth(api) {
       setError(form, "password", "Use at least 8 characters.");
     if (kind === "reset" && data.password !== data.confirm)
       setError(form, "confirm", "The passwords don’t match.");
-    if (["verify", "reset-code"].includes(kind) && data.code !== "123456")
+    if (kind === "reset-code" && data.code !== "123456")
       setError(form, "code", "That code doesn’t match. Please try again.");
     const invalid = form.querySelector('[aria-invalid="true"]');
     if (invalid) {
@@ -292,13 +292,6 @@ export function createAuth(api) {
       save();
       finishSignIn();
       toast("Welcome back.");
-    }
-    if (kind === "verify") {
-      state.profile.name = draft().name || state.profile.name;
-      state.profile.email = draft().email || state.profile.email;
-      state.session = { mode: "onboarding", provider: "email" };
-      save();
-      startOnboarding(true);
     }
     if (kind === "forgot") {
       state.resetEmail = email;
@@ -321,19 +314,15 @@ export function createAuth(api) {
   }
   function click(el) {
     if (el.dataset.authProvider) {
-      state.authDraft = {
-        name: "Jamie Smith",
-        email: "jamie.smith@example.com",
-      };
+      if (el.dataset.mode !== "login") {
+        socialSignup(el.dataset.authProvider);
+        return true;
+      }
       state.profile.name = "Jamie Smith";
       state.profile.email = "jamie.smith@example.com";
-      state.session = {
-        mode: el.dataset.mode === "login" ? "signed-in" : "onboarding",
-        provider: el.dataset.authProvider,
-      };
+      state.session = { mode: "signed-in", provider: el.dataset.authProvider };
       save();
-      if (el.dataset.mode === "login") finishSignIn();
-      else startOnboarding(true);
+      finishSignIn();
       return true;
     }
     const action = el.dataset.authAction;
@@ -370,7 +359,6 @@ export function createAuth(api) {
     screens: {
       welcome,
       login,
-      "verify-email": () => verifyEmail(false),
       "forgot-password": forgot,
       "reset-code": () => verifyEmail(true),
       "reset-password": resetPassword,

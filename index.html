@@ -13,6 +13,10 @@
   <link rel="stylesheet" href="prototype.css" />
   <link rel="stylesheet" href="src/prototype-switch.css" />
   <link rel="stylesheet" href="src/onboarding.css" />
+  <link rel="stylesheet" href="src/onboarding-fields.css" />
+  <link rel="stylesheet" href="src/quest.css" />
+  <link rel="stylesheet" href="src/review-access.css" />
+  <link rel="stylesheet" href="src/feedback.css" />
   <link rel="stylesheet" href="src/landing-layout.css" />
 </head>
 
@@ -294,7 +298,7 @@
             <article class="complete"><i class="fa-solid fa-circle-check"></i><span><strong>Identity</strong><small>Profile name and date of birth confirmed</small></span><em>Verified</em></article>
             <article class="complete"><i class="fa-solid fa-circle-check"></i><span><strong>School or college</strong><small>Academic email confirmed</small></span><em>Verified</em></article>
             <article class="complete"><i class="fa-solid fa-circle-check"></i><span><strong>Sports affiliation</strong><small>Roster or athlete profile reviewed</small></span><em>Verified</em></article>
-            <article><i class="fa-solid fa-link"></i><span><strong>Team connection</strong><small>Connect a coach, club, or guardian</small></span><button type="button" data-screen="onboarding" data-step-start="4">Connect</button></article>
+            <article><i class="fa-solid fa-link"></i><span><strong>Team connection</strong><small>Connect a coach, club, or guardian</small></span><button type="button" data-screen="onboarding">Connect</button></article>
           </div>
           <div>
             <p class="eyebrow">Trust is a product feature</p>
@@ -405,6 +409,7 @@
         <div class="social-login"><button type="button" data-demo-login><i class="fa-brands fa-google"></i> Google</button><button type="button" data-demo-login><i class="fa-brands fa-apple"></i> Apple</button></div>
         <div class="demo-note"><i class="fa-solid fa-wand-magic-sparkles"></i><span><strong>Prototype access</strong>Use the prefilled details or either social button.</span></div>
         <footer>New to Chinstrap? <button type="button" data-screen="onboarding">Create a free account</button></footer>
+        <button class="button button--text full-width auth-guest" type="button" data-guest>Just looking? Continue as guest <i class="fa-solid fa-arrow-right"></i></button>
       </div>
       <p class="auth-legal">Protected by encrypted sign-in · <a href="#">Privacy</a> · <a href="#">Terms</a></p>
     </div>
@@ -418,60 +423,29 @@
           CHIN<span>STRAP</span></button>
         <div>
           <h2 id="onboarding-aside-title">A useful profile starts with less.</h2>
-          <p id="onboarding-aside-copy">We ask only what is needed now. You stay in control of visibility, consent, and verification at every step.
-          </p>
+          <p id="onboarding-aside-copy">Pick your role, create your account, and answer a few quick questions. Everything else can wait.</p>
         </div>
-        <nav class="onboarding-step-map" aria-label="Onboarding steps">
-          <button class="active" type="button" data-onboarding-jump="1"><i>1</i><span><strong>Your role</strong><small>Shape your workspace</small></span></button>
-          <button type="button" data-onboarding-jump="2"><i>2</i><span><strong>Sports identity</strong><small>Private and public details</small></span></button>
-          <button type="button" data-onboarding-jump="3"><i>3</i><span><strong>School &amp; team</strong><small>Add useful context</small></span></button>
-          <button type="button" data-onboarding-jump="4"><i>4</i><span><strong>Your circle</strong><small>Consent-based connections</small></span></button>
-          <button type="button" data-onboarding-jump="5"><i>5</i><span><strong>Verification</strong><small>Choose a secure method</small></span></button>
-          <button type="button" data-onboarding-jump="6"><i>6</i><span><strong>Access &amp; privacy</strong><small>Start free or add Insight</small></span></button>
-        </nav>
+        <nav class="onboarding-step-map" id="onboarding-step-map" aria-label="Onboarding steps"></nav>
         <ul>
           <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Privacy explained in plain language</li>
           <li><i class="fa-solid fa-clock" aria-hidden="true"></i> Go back without losing your entries</li>
-          <li><i class="fa-solid fa-check-double" aria-hidden="true"></i> Clear verification rules</li>
+          <li><i class="fa-solid fa-bolt" aria-hidden="true"></i> Straight into the app when you finish</li>
         </ul>
       </aside>
       <main class="onboarding__main">
         <div class="onboarding__top"><button class="button button--text" type="button" data-screen="landing"><i
-              class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to home</button>
-          <div class="progress-wrap"><span id="step-label">Step 1 of 6</span>
+              class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to home</button><button class="button button--text onboarding-guest" type="button" data-guest>Continue as guest</button>
+          <div class="progress-wrap"><span id="step-label">Step 1</span>
             <div class="progress">
               <div id="progress-fill"></div>
             </div>
           </div>
         </div>
         <div class="onboarding__content">
-          <section class="onboarding-step active" data-step="1">
-            <h1>Let’s find your place<br />in the game.</h1><p>Choose your main role. We’ll tailor your profile and tools around you.</p>
-            <div class="choice-grid choice-grid--roles"><button type="button" data-role-choice="athlete"><i class="fa-solid fa-person-running"></i><i class="fa-solid fa-circle-check selected-check"></i><strong>I’m an athlete</strong><span>Build a profile and find your best fit.</span></button><button class="selected" type="button" data-role-choice="parent"><i class="fa-solid fa-people-roof"></i><i class="fa-solid fa-circle-check selected-check"></i><strong>I’m a parent</strong><span>Support linked athletes and compare programs.</span></button><button type="button" data-role-choice="coach"><i class="fa-solid fa-clipboard-user"></i><i class="fa-solid fa-circle-check selected-check"></i><strong>I’m a coach or director</strong><span>Present work and verify affiliations.</span></button><button type="button" data-role-choice="agent"><i class="fa-solid fa-user-tie"></i><i class="fa-solid fa-circle-check selected-check"></i><strong>I’m an agent or advisor</strong><span>Support athlete and recruiting decisions.</span></button><button type="button" data-role-choice="organization"><i class="fa-solid fa-building"></i><i class="fa-solid fa-circle-check selected-check"></i><strong>I represent an organization</strong><span>Claim and manage a public profile.</span></button></div>
-          </section>
-          <section class="onboarding-step" data-step="2">
-            <h1>Build the right sports identity.</h1><p>Your legal name stays private where required. Your profile name is what the community sees.</p>
-            <div class="form-grid"><label>Full name<input value="Jamie Smith" /></label><label>Profile name<input value="@jamiesports" /></label><label>Date of birth<input type="date" value="2008-08-14" /></label><label>Location<input value="Chicago, IL" /></label><label>Primary sport<select><option>Soccer</option><option>Basketball</option><option>Track &amp; field</option><option>American football</option><option>Volleyball</option></select></label><label>Level of play<select><option>Club / travel</option><option>High school varsity</option><option>College</option><option>Recreational</option></select></label></div>
-          </section>
-          <section class="onboarding-step" data-step="3">
-            <h1>Add school, college, and team context.</h1><p>This makes discovery and AI matches useful. Prior affiliations are welcome and can be verified later.</p>
-            <div class="form-grid"><label>Academic stage<select><option>High school student</option><option>College student-athlete</option><option>Middle school</option><option>Alumni</option></select></label><label>Graduation year<select><option>2027</option><option>2028</option><option>2029</option><option>2030</option></select></label><label class="span-2">Current school or college<input value="Lincoln Park High School" /></label><label>Travel team / club<input value="Chicago City SC" /></label><label>Position / event<input value="Center midfielder" /></label></div><div class="form-callout"><i class="fa-solid fa-circle-info"></i><span><strong>Can’t find your school or team?</strong>Add it as free text now. Chinstrap can match it to an official organization later.</span></div>
-          </section>
-          <section class="onboarding-step" data-step="4">
-            <h1>Connect the people around your journey.</h1><p>Connections use consent-based invites and support verification, shared plans, and private decisions.</p>
-            <div class="connection-grid"><article><i class="fa-solid fa-people-roof"></i><span><strong>Parent or guardian</strong><small>Share saves, messages, and Family plan access.</small></span><button type="button" data-toast="Secure guardian invite prepared.">Invite</button></article><article><i class="fa-solid fa-clipboard-user"></i><span><strong>Coach or athletic director</strong><small>Confirm team affiliation and performance context.</small></span><button type="button" data-toast="Coach search opened.">Find</button></article><article><i class="fa-solid fa-building"></i><span><strong>Team or organization</strong><small>Connect your current school, club, or academy.</small></span><button type="button" data-toast="Organization search opened.">Connect</button></article></div><button class="skip-link" type="button" data-toast="You can make connections later from Network.">I’ll connect people later</button>
-          </section>
-          <section class="onboarding-step" data-step="5">
-            <h1>Choose how you want to verify.</h1><p>One strong method is enough to begin. Documents are private and never appear on a public profile.</p>
-            <div class="verification-options"><label class="selected"><input type="radio" name="verification" checked /><i class="fa-solid fa-envelope-circle-check"></i><span><strong>School or college email</strong><small>Fastest · Send a secure link to your school address.</small></span><em>Recommended</em></label><label><input type="radio" name="verification" /><i class="fa-solid fa-link"></i><span><strong>Official roster link</strong><small>Share a school, club, Hudl, or athlete profile URL.</small></span></label><label><input type="radio" name="verification" /><i class="fa-solid fa-file-shield"></i><span><strong>Upload affiliation proof</strong><small>Roster screenshot, registration, school ID, or team document.</small></span></label></div><div class="form-grid verification-input"><label class="span-2">School or college email<input type="email" value="jamie@school.edu" /></label></div>
-          </section>
-          <section class="onboarding-step" data-step="6">
-            <h1>Choose your access and privacy.</h1><p>Community is free. AI is optional and can be added later. Change these settings anytime.</p>
-            <div class="onboarding-plan-grid"><label class="selected"><input type="radio" name="plan" checked /><span><small>START FREE</small><strong>Community</strong><em>$0</em><b>Discovery, reviews, community, saved lists</b></span></label><label><input type="radio" name="plan" /><span><small>AI FOR ATHLETES</small><strong>Insight Plus</strong><em>$14.99/mo</em><b>30 credits and 12-month history</b></span></label><label><input type="radio" name="plan" /><span><small>FOR HOUSEHOLDS</small><strong>Insight Family</strong><em>$24.99/mo</em><b>75 shared credits across linked athletes</b></span></label></div><div class="preference-list compact"><div><span><strong>Personalized recommendations</strong><small>Use sport, level, and general location.</small></span><button class="switch on" type="button" aria-label="Toggle recommendations"></button></div><div><span><strong>Profile discoverability</strong><small>Let verified sports people find your public profile.</small></span><button class="switch on" type="button" aria-label="Toggle profile visibility"></button></div><div><span><strong>Community notifications</strong><small>Messages, connections, and important program updates.</small></span><button class="switch on" type="button" aria-label="Toggle notifications"></button></div></div>
-          </section>
+          <form class="onboarding-step active" id="onboarding-form" data-step="1" novalidate></form>
         </div>
-        <div class="onboarding__footer"><span class="onboarding-selection" id="onboarding-selection" aria-live="polite">Setting up a parent profile</span><button class="button button--secondary" id="step-back"
-            type="button">Back</button><button class="button button--primary" id="step-next" type="button">Continue <i
+        <div class="onboarding__footer"><span class="onboarding-selection" id="onboarding-selection" aria-live="polite"></span><button class="button button--secondary" id="step-back"
+            type="button">Back</button><button class="button button--primary" id="step-next" type="submit" form="onboarding-form">Continue <i
               class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div>
       </main>
     </div>
@@ -504,6 +478,7 @@
         <header class="app-topbar"><label class="global-search"><i class="fa-solid fa-magnifying-glass"></i><span class="sr-only">Search Chinstrap</span><input placeholder="Search programs, people, reviews, or tournaments" /></label><button class="button button--secondary button--small" type="button" data-panel="reviews"><i class="fa-solid fa-pen"></i> Write a review</button><button class="icon-button" type="button" data-toast="You’re all caught up — no new alerts." aria-label="Notifications"><i class="fa-regular fa-bell" aria-hidden="true"></i></button></header>
 
         <section class="app-panel active" id="panel-dashboard">
+          <div id="home-quest"></div>
           <section class="member-hero">
             <div class="member-hero__copy"><span class="panel-kicker"><i class="fa-solid fa-sparkles"></i> Made for Jamie</span><h1>Your whole sports journey,<br /><em>finally connected.</em></h1><p>Discover the right programs, hear from real families, and use Insight AI to understand your athlete’s next best move.</p><div class="button-row"><button class="button button--lime" type="button" data-panel="insight">Ask Insight AI <i class="fa-solid fa-arrow-right"></i></button><button class="button button--ghost-light" type="button" data-panel="discover">Explore programs</button></div><div class="member-hero__proof"><span><i class="fa-solid fa-shield-check"></i> 75% verified</span><span><i class="fa-solid fa-wand-magic-sparkles"></i> 12 AI credits</span><span><i class="fa-solid fa-bookmark"></i> 3 saved</span></div></div>
             <div class="member-hero__visual"><img src="assets/community-team.png" alt="Athletes gathered together before a game" /><article class="floating-fit"><small>YOUR TOP MATCH</small><div><strong>91%</strong><span>Northstar Academy<small>Soccer · Chicago</small></span></div><footer><span>Development</span><b>Excellent fit</b></footer></article><button class="hero-ai-orb" type="button" data-panel="insight" aria-label="Open Insight AI"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Ask Insight</span></button></div>
@@ -511,6 +486,10 @@
           <section class="journey-strip"><button type="button" data-panel="verification"><span><i class="fa-solid fa-shield-check"></i> Trust profile</span><strong>Finish school verification</strong><small>Unlock verified reviews and better matches <i class="fa-solid fa-arrow-right"></i></small></button><button type="button" data-panel="messages"><span><i class="fa-solid fa-comments"></i> Conversations</span><strong>2 new messages</strong><small>Coach Maya replied today <i class="fa-solid fa-arrow-right"></i></small></button><button type="button" data-panel="tournaments"><span><i class="fa-solid fa-trophy"></i> This week</span><strong>Fall ID Showcase</strong><small>Registration closes tomorrow <i class="fa-solid fa-arrow-right"></i></small></button><button type="button" data-panel="insight"><span><i class="fa-solid fa-wand-magic-sparkles"></i> Insight plan</span><strong>Explorer · 12 credits</strong><small>View analysis &amp; plans <i class="fa-solid fa-arrow-right"></i></small></button></section>
           <section class="home-discovery"><header><div><span class="panel-kicker">Matched to your priorities</span><h2>Programs worth a closer look</h2></div><button class="reset-button" type="button" data-panel="discover">See all matches <i class="fa-solid fa-arrow-right"></i></button></header><div class="home-programs"><button class="home-program home-program--wide" type="button" data-panel="program"><img src="assets/northstar-school.png" alt="Northstar Academy campus" /><span class="home-program__tag"><i class="fa-solid fa-circle-check"></i> Verified</span><span class="home-program__copy"><small>91% AI FIT · SOCCER</small><strong>Northstar Academy</strong><em>4.8 <i class="fa-solid fa-star"></i> · 142 reviews · Chicago</em></span></button><button class="home-program" type="button" data-panel="program"><img src="assets/soccer-stadium.jpg" alt="Lakeside soccer stadium" /><span class="home-program__copy"><small>86% AI FIT · SOCCER</small><strong>Lakeside FC</strong><em>4.7 <i class="fa-solid fa-star"></i> · 3.2 mi</em></span></button><button class="home-program home-program--ai" type="button" data-panel="insight"><span><i class="fa-solid fa-wand-magic-sparkles"></i></span><small>INSIGHT AI</small><strong>Compare these programs across 18 fit signals.</strong><em>Run a new analysis <i class="fa-solid fa-arrow-right"></i></em></button></div></section>
           <section class="home-lower"><div class="home-community"><header><div><span class="panel-kicker">From your community</span><h2>What people are talking about</h2></div><button class="reset-button" type="button" data-panel="community">Open feed <i class="fa-solid fa-arrow-right"></i></button></header><article><img src="assets/social-avatar-1.png" alt="Jordan Ellis" /><span><strong>Jordan Ellis <i class="fa-solid fa-circle-check verified"></i></strong><small>Verified athlete · 18m</small><p>“Specific coaching feedback changed how I approached today’s session.”</p></span><img class="home-community__media" src="assets/social-athlete.png" alt="Soccer training" /></article></div><div class="home-actions"><span class="panel-kicker">Quick starts</span><h2>What do you want to do?</h2><button type="button" data-panel="reviews"><i class="fa-solid fa-star"></i><span><strong>Write a verified review</strong><small>Help another family decide</small></span><b>→</b></button><button type="button" data-panel="network"><i class="fa-solid fa-user-plus"></i><span><strong>Find people to follow</strong><small>Coaches, athletes, and parents</small></span><b>→</b></button><button type="button" data-panel="saved"><i class="fa-solid fa-scale-balanced"></i><span><strong>Compare your shortlist</strong><small>3 programs saved</small></span><b>→</b></button></div></section>
+        </section>
+
+        <section class="app-panel" id="panel-profile-setup" aria-label="Profile setup">
+          <div class="profile-setup" id="profile-setup-root"></div>
         </section>
 
         <section class="app-panel" id="panel-community">
@@ -975,7 +954,7 @@
 
           <section class="review-detail" id="review-detail">
             <header class="review-detail__header"><div><span class="panel-kicker">Now viewing</span><h2 id="review-detail-name">Northstar Academy</h2><p id="review-detail-kind">Club program · Soccer · Chicago, IL</p></div><button class="button button--secondary button--small" type="button" data-review-entity="Northstar Academy" data-review-kind="Club program">Review this organization</button></header>
-            <div class="reviews-layout"><aside class="surface review-summary"><span class="tag tag--verified" id="review-confidence">High confidence</span><b id="review-rating">4.8</b><div class="rating-stars"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star-half-stroke"></i></div><p>Based on <strong id="review-count">142</strong> verified reviews</p><div class="distribution"><div><span>5 star</span><i><b style="width:68%"></b></i><strong>68%</strong></div><div><span>4 star</span><i><b style="width:21%"></b></i><strong>21%</strong></div><div><span>3 star</span><i><b style="width:8%"></b></i><strong>8%</strong></div><div><span>2 star</span><i><b style="width:2%"></b></i><strong>2%</strong></div></div><div class="info-note">Reviews are moderated for authenticity and safety. Ratings are never changed by the reviewed entity.</div></aside><div><div class="review-filters"><button class="pill active" type="button">Most relevant</button><button class="pill" type="button">Parents</button><button class="pill" type="button">Athletes</button><button class="pill" type="button">Critical</button></div><div class="surface review-list"><article><div class="reviewer"><span class="mini-avatar"><i class="fa-solid fa-user"></i></span><strong>Parent</strong><small>Verified relationship · Sep 18</small></div><div><div class="rating"><strong>5.0</strong><i class="fa-solid fa-star"></i></div><h3 id="review-story-title-one">Clear development plan and excellent feedback</h3><p id="review-story-copy-one">The staff explained where my athlete was progressing and where more work was needed. Communication stayed consistent.</p><footer><span class="tag tag--verified">Verified relationship</span><span>Helpful to 18 families</span></footer></div></article><article><div class="reviewer"><span class="mini-avatar"><i class="fa-solid fa-user"></i></span><strong>Athlete</strong><small>Verified relationship · Aug 29</small></div><div><div class="rating"><strong>4.0</strong><i class="fa-solid fa-star"></i></div><h3 id="review-story-title-two">Strong experience; communication can improve</h3><p id="review-story-copy-two">The experience was challenging in a positive way and the people cared about growth. A few schedule changes arrived late.</p><footer><span class="tag tag--verified">Verified relationship</span><span>Entity responded</span></footer></div></article></div></div></div>
+            <div class="reviews-layout"><aside class="surface review-summary"><span class="tag tag--verified" id="review-confidence">High confidence</span><b id="review-rating">4.8</b><div class="rating-stars"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star-half-stroke"></i></div><p>Based on <strong id="review-count">142</strong> verified reviews</p><div class="distribution"><div><span>5 star</span><i><b style="width:68%"></b></i><strong>68%</strong></div><div><span>4 star</span><i><b style="width:21%"></b></i><strong>21%</strong></div><div><span>3 star</span><i><b style="width:8%"></b></i><strong>8%</strong></div><div><span>2 star</span><i><b style="width:2%"></b></i><strong>2%</strong></div></div><div class="info-note">Reviews are moderated for authenticity and safety. Ratings are never changed by the reviewed entity.</div></aside><div><div class="review-filters"><button class="pill active" type="button">Most relevant</button><button class="pill" type="button">Parents</button><button class="pill" type="button">Athletes</button><button class="pill" type="button">Critical</button></div><div id="review-list-root" aria-live="polite"></div></div></div>
           </section>
         </section>
 
@@ -1119,7 +1098,9 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"><i class="fa-solid fa-circle-check"
       aria-hidden="true"></i><span id="toast-message">Saved</span></div>
+  <dialog class="ra-dialog" id="review-story-dialog" aria-label="Review"><button class="ra-dialog__close" type="button" data-ra-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button><div id="review-story-body"></div></dialog>
   <script type="module" src="prototype.js"></script>
+  <script type="module" src="src/feedback.js"></script>
 </body>
 
 </html>

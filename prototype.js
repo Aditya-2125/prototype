@@ -1,9 +1,17 @@
-import { journeys, selectOnboardingRole, getOnboardingRole, onboardingGuidance } from "./src/onboarding.js";
+import { reviewFeed, accessLevel, renderReviewList, renderReviewStory, renderStoryInvite, renderGuestInvite, GUEST_PREVIEW } from "./src/review-access.js";
+import { personas, signupFlow, profileFlow, renderStep, readValues, validateStep, syncConditional, installOnboardingControls, lookupLabel, profileFrom, questRoles, renderQuestBanner } from "./src/onboarding.js";
 
 const state = {
   screen: "landing",
   panel: "dashboard",
-  onboardingStep: 1,
+  onboarding: { role: "", index: 0, values: {}, social: false },
+  // Signed-up member: role from signup; profile completion and the quest happen inside the app.
+  member: null,
+  // "Continue as guest": browse public panels without an account.
+  isGuest: false,
+  // Writing any review unlocks every review (give-to-get).
+  hasReviewed: false,
+  reviewEntity: { id: "northstar-academy", name: "Northstar Academy", type: "club", kind: "Club program", count: 142 },
   isAuthenticated: false,
   pendingPanel: "dashboard",
   comparison: new Set(["Northstar Academy", "Lakeside United"]),
@@ -21,25 +29,6 @@ const reviewEntitySelect = document.getElementById("review-entity-select");
 const reviewRelationship = document.getElementById("review-relationship");
 const siteHeader = document.querySelector(".site-header");
 let toastTimer;
-
-const reviewStories = {
-  school: [
-    ["Strong support on and off the field", "Academic expectations were clear, the staff communicated early, and the athlete support team followed through."],
-    ["A competitive program with useful structure", "Training and college preparation felt organized. Families would benefit from earlier updates when travel plans change."],
-  ],
-  club: [
-    ["Clear development plan and excellent feedback", "The staff explained where my athlete was progressing and where more work was needed. Communication stayed consistent."],
-    ["Strong experience; communication can improve", "The experience was challenging in a positive way and the people cared about growth. A few schedule changes arrived late."],
-  ],
-  professional: [
-    ["Advice was specific and actionable", "Sessions focused on real development priorities, with honest feedback and a clear plan for what to work on next."],
-    ["Professional, responsive, and transparent", "Expectations, pricing, and next steps were explained up front. Follow-up was reliable throughout the season."],
-  ],
-  event: [
-    ["Well organized and worth the trip", "Check-in, schedules, and field directions were easy to follow. The competition level matched what was advertised."],
-    ["Good exposure with a few timing delays", "The event delivered useful competition and coach visibility. More real-time updates would make schedule changes easier."],
-  ],
-};
 
 function updateReviewRelationships(kind = "") {
   let options = ["Parent / guardian", "Athlete", "Alumni"];
@@ -94,12 +83,119 @@ function showReviewDetail(card) {
   reviewButton.dataset.reviewEntity = name;
   reviewButton.dataset.reviewKind = card.querySelector("[data-review-entity]").dataset.reviewKind;
   reviewButton.textContent = `Review ${name}`;
-  const stories = reviewStories[card.dataset.reviewType] || reviewStories.club;
-  document.getElementById("review-story-title-one").textContent = stories[0][0];
-  document.getElementById("review-story-copy-one").textContent = stories[0][1];
-  document.getElementById("review-story-title-two").textContent = stories[1][0];
-  document.getElementById("review-story-copy-two").textContent = stories[1][1];
+  state.reviewEntity = {
+    id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    name,
+    type: card.dataset.reviewType,
+    kind: reviewButton.dataset.reviewKind,
+    count: Number(card.dataset.reviewCount),
+  };
+  renderReviews();
   document.getElementById("review-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- Review access: guest (2 + join), member without a review (5 + write to unlock), reviewer (all) ---------- */
+
+const guestPanels = new Set(["dashboard", "discover", "program", "reviews", "community", "tournaments", "network"]);
+
+function reviewLevel() {
+  return accessLevel({ signedIn: state.isAuthenticated, hasReviewed: state.hasReviewed || Boolean(state.member?.reviewDone) });
+}
+
+function renderReviews() {
+  const root = document.getElementById("review-list-root");
+  if (!root) return;
+  const e = state.reviewEntity;
+  root.innerHTML = renderReviewList(e, reviewFeed(e.id, e.type), reviewLevel(), {
+    join: "data-ra-join",
+    signIn: "data-ra-signin",
+    write: `data-review-entity="${e.name}" data-review-kind="${e.kind}"`,
+    open: (r) => `data-ra-open="${r.id}"`,
+  });
+}
+
+function openReviewStory(reviewId) {
+  const e = state.reviewEntity;
+  const review = reviewFeed(e.id, e.type).find((r) => r.id === reviewId);
+  if (!review) return;
+  document.getElementById("review-story-body").innerHTML = reviewLevel() === "guest"
+    ? renderStoryInvite(e, review, { join: "data-ra-join", signIn: "data-ra-signin" })
+    : renderReviewStory(e, review);
+  document.getElementById("review-story-dialog").showModal();
+}
+
+function closeReviewStory() {
+  const dialog = document.getElementById("review-story-dialog");
+  if (dialog.open) dialog.close();
+}
+
+/* Guest previews: some real content, the next items blurred in place, then one "Join free" invitation. */
+const guestInviteActions = { join: "data-ra-join", signIn: "data-ra-signin" };
+const memberKicker = document.querySelector("#panel-dashboard .member-hero .panel-kicker")?.innerHTML;
+
+/** Total programs in the current search (the page header says e.g. "24 programs in Chicago"). */
+function discoverTotal(fallback) {
+  const match = /(\d+)\s+programs/i.exec(document.querySelector("#panel-discover .results")?.innerText || "");
+  return match ? Number(match[1]) : fallback;
+}
+
+function guestPreviewTargets() {
+  const results = [...document.querySelectorAll("#panel-discover .results > .result")];
+  const posts = [...document.querySelectorAll("#panel-community .community-feed > .feed-post")];
+  return [
+    { page: "explore", items: results.slice(GUEST_PREVIEW.explore), count: discoverTotal(results.length) - GUEST_PREVIEW.explore },
+    { page: "community", items: [...posts.slice(GUEST_PREVIEW.community), document.querySelector("#panel-community .community-rail")].filter(Boolean) },
+    { page: "home", items: [document.querySelector("#panel-dashboard .home-lower")].filter(Boolean) },
+  ];
+}
+
+function syncGuestPreviews() {
+  const guest = state.isGuest && !state.isAuthenticated;
+  document.body.classList.toggle("is-guest", guest);
+  document.querySelectorAll("[data-guest-invite]").forEach((el) => el.remove());
+  document.querySelectorAll(".ra-ghost-item").forEach((el) => {
+    el.classList.remove("ra-ghost-item", "ra-ghost-last");
+    el.removeAttribute("inert");
+    el.removeAttribute("aria-hidden");
+  });
+  const kicker = document.querySelector("#panel-dashboard .member-hero .panel-kicker");
+  if (kicker && memberKicker) kicker.innerHTML = guest ? '<i class="fa-solid fa-sparkles"></i> Welcome to Chinstrap' : memberKicker;
+  const picks = document.querySelector("#panel-dashboard .home-discovery .panel-kicker");
+  if (picks) picks.textContent = guest ? "Popular near Chicago" : "Matched to your priorities";
+  if (!guest) return;
+  guestPreviewTargets().forEach(({ page, items, count }) => {
+    if (!items.length) return;
+    // The community rail sits beside the feed; blur it, but anchor the invitation under the feed.
+    const feedItems = items.filter((el) => !el.matches(".community-rail"));
+    items.forEach((el) => {
+      el.classList.add("ra-ghost-item");
+      el.setAttribute("inert", "");
+      el.setAttribute("aria-hidden", "true");
+    });
+    const anchor = (feedItems.length ? feedItems : items).at(-1);
+    anchor.classList.add("ra-ghost-last");
+    anchor.insertAdjacentHTML("afterend", renderGuestInvite(page, guestInviteActions, count).replace("ra-invite ", "ra-invite ra-invite--overlay "));
+  });
+}
+
+function enterGuest() {
+  state.isGuest = true;
+  document.querySelector(".nav-profile strong").textContent = "Browsing as guest";
+  document.querySelector(".nav-profile .avatar").innerHTML = '<i class="fa-regular fa-user" aria-hidden="true"></i>';
+  document.querySelector(".nav-profile small").textContent = "Join free to unlock everything";
+  const destination = guestPanels.has(state.pendingPanel) ? state.pendingPanel : "dashboard";
+  state.pendingPanel = "dashboard";
+  syncGuestPreviews();
+  showPanel(destination);
+  showToast("You’re browsing as a guest. Join free anytime to see everything.");
+}
+
+/** Guests who reach for a member feature are invited to join, then brought back here. */
+function inviteToJoin(message, returnPanel = state.panel) {
+  state.pendingPanel = returnPanel;
+  startOnboarding();
+  showScreen("onboarding");
+  showToast(message);
 }
 
 function updateStickyHeader() {
@@ -116,7 +212,7 @@ function showToast(message) {
 }
 
 function showScreen(name, updateHash = true) {
-  if (name === "app" && !state.isAuthenticated) {
+  if (name === "app" && !state.isAuthenticated && !state.isGuest) {
     name = "login";
     showToast("Sign in to enter your private Chinstrap workspace.");
   }
@@ -130,9 +226,10 @@ function showScreen(name, updateHash = true) {
 }
 
 function showPanel(name, updateHash = true) {
-  if (!state.isAuthenticated) {
+  if (!state.isAuthenticated && !(state.isGuest && guestPanels.has(name))) {
     state.pendingPanel = name;
     showScreen("login", updateHash);
+    if (state.isGuest) showToast("That’s part of your free account. Join or sign in to open it.");
     return;
   }
   state.panel = name;
@@ -143,38 +240,197 @@ function showPanel(name, updateHash = true) {
   document.querySelectorAll(".sidebar-nav [data-panel], .mobile-nav [data-panel]").forEach((button) => {
     button.classList.toggle("active", button.dataset.panel === name);
   });
+  if (name === "profile-setup") renderProfileSetup();
+  if (name === "dashboard") renderHomeQuest();
+  if (name === "reviews") renderReviews();
   window.scrollTo({ top: 0, behavior: "instant" });
   if (updateHash) history.pushState(null, "", `#${name}`);
 }
 
-function setOnboardingStep(step) {
-  state.onboardingStep = Math.max(1, Math.min(6, step));
-  document.querySelectorAll(".onboarding-step").forEach((section) => {
-    section.classList.toggle("active", Number(section.dataset.step) === state.onboardingStep);
-  });
-  document.getElementById("step-label").textContent = `Step ${state.onboardingStep} of 6`;
-  document.getElementById("onboarding-selection").hidden = state.onboardingStep !== 1;
-  document.getElementById("progress-fill").style.width = `${(state.onboardingStep / 6) * 100}%`;
-  document.getElementById("step-back").style.visibility = state.onboardingStep === 1 ? "hidden" : "visible";
-  document.getElementById("step-next").innerHTML = state.onboardingStep === 6
-    ? 'Create my workspace <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>'
-    : 'Continue <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
-  const guidance = onboardingGuidance(getOnboardingRole(), state.onboardingStep);
-  document.getElementById("onboarding-aside-title").textContent = guidance[0];
-  document.getElementById("onboarding-aside-copy").textContent = guidance[1];
-  document.querySelectorAll("[data-onboarding-jump]").forEach((button) => {
-    const buttonStep = Number(button.dataset.onboardingJump);
-    button.classList.toggle("active", buttonStep === state.onboardingStep);
-    button.classList.toggle("complete", buttonStep < state.onboardingStep);
-    button.setAttribute("aria-current", buttonStep === state.onboardingStep ? "step" : "false");
-  });
+/* ---------- A) Pre-app signup: role → email → code → password → app ---------- */
+
+const onboardingForm = document.getElementById("onboarding-form");
+const asideCopy = {
+  role: ["Start with your role.", "Pick how you’ll use Chinstrap. Everything else happens inside the app."],
+  email: ["Four quick steps.", "Role, name and email, code, password. Then you’re in."],
+  code: ["One quick check.", "Confirming your email keeps your account secure."],
+  password: ["Last step.", "Your password is never stored in this browser."],
+};
+const stepHints = { role: "Choose your experience", email: "Who you are", code: "Confirm it’s you", password: "Secure your account" };
+
+function onboardingFlow() {
+  return signupFlow({ social: state.onboarding.social });
+}
+
+function captureOnboarding() {
+  if (!onboardingForm.querySelector(".ob-grid")) return;
+  Object.assign(state.onboarding.values, readValues(onboardingForm));
+}
+
+function setOnboardingStep(index) {
+  const flow = onboardingFlow();
+  const ob = state.onboarding;
+  ob.index = Math.max(0, Math.min(flow.length - 1, index));
+  const step = flow[ob.index];
+  const persona = personas[ob.role];
+  const social = '<div class="auth-divider ob-social-divider"><span>or continue with</span></div><div class="social-login"><button type="button" data-ob-social="google"><i class="fa-brands fa-google"></i> Google</button><button type="button" data-ob-social="apple"><i class="fa-brands fa-apple"></i> Apple</button></div>';
+  onboardingForm.dataset.step = String(ob.index + 1);
+  onboardingForm.innerHTML = renderStep(step, ob.role, ob.values, { prefix: "web", headingTag: "h1", gridClass: "form-grid", roleClass: "choice-grid choice-grid--roles", social });
+  syncConditional(onboardingForm);
+  document.getElementById("step-label").textContent = `Step ${ob.index + 1} of ${flow.length}`;
+  document.getElementById("progress-fill").style.width = `${((ob.index + 1) / flow.length) * 100}%`;
+  const selection = document.getElementById("onboarding-selection");
+  selection.hidden = step.kind !== "role";
+  selection.textContent = persona ? `Joining as ${persona.article}` : "Choose a role to continue";
+  document.getElementById("step-back").style.visibility = ob.index === 0 ? "hidden" : "visible";
+  const nextLabel = { role: "Continue", email: "Send code", code: "Verify email", password: "Enter Chinstrap" }[step.kind];
+  document.getElementById("step-next").innerHTML = `${nextLabel} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>`;
+  const [title, copy] = asideCopy[step.kind];
+  document.getElementById("onboarding-aside-title").textContent = title;
+  document.getElementById("onboarding-aside-copy").textContent = copy;
+  document.getElementById("onboarding-step-map").innerHTML = flow
+    .map((s, i) => `<button type="button" class="${i === ob.index ? "active" : i < ob.index ? "complete" : ""}" data-onboarding-jump="${i}" ${i === ob.index ? 'aria-current="step"' : ""} ${i > ob.index ? "disabled" : ""}><i>${i + 1}</i><span><strong>${s.title}</strong><small>${stepHints[s.kind]}</small></span></button>`)
+    .join("");
   document.querySelector(".onboarding__main")?.scrollTo({ top: 0, behavior: "smooth" });
   if (state.screen === "onboarding") {
     window.scrollTo({ top: 0, behavior: "instant" });
-    const heading = document.querySelector(".onboarding-step.active h1");
-    heading.setAttribute("tabindex", "-1");
-    heading.focus({ preventScroll: true });
+    onboardingForm.querySelector("h1")?.focus({ preventScroll: true });
   }
+}
+
+function startOnboarding(role = "") {
+  state.onboarding = { role: personas[role] ? role : "", index: 0, values: {}, social: false };
+  setOnboardingStep(0);
+}
+
+function selectRole(role) {
+  if (!personas[role]) return;
+  state.onboarding.role = role;
+  setOnboardingStep(0);
+  onboardingForm.querySelector(`[data-ob-role="${role}"]`)?.focus({ preventScroll: true });
+}
+
+function completeSignup(provider = "email") {
+  captureOnboarding();
+  const { role, values } = state.onboarding;
+  const email = provider === "email" ? values.email : "jamie.smith@example.com";
+  state.member = {
+    role,
+    email,
+    name: provider === "email" ? values.name.trim() : "Jamie Smith",
+    profile: {},
+    setupIndex: 0,
+    profileDone: false,
+    reviewDone: false,
+    questDismissed: false,
+    creditGranted: false,
+  };
+  state.member.profile.fullName = state.member.name;
+  state.isAuthenticated = true;
+  state.isGuest = false;
+  syncGuestPreviews();
+  // A new account always starts on Home; returning to a saved panel only applies to sign-in.
+  state.pendingPanel = "dashboard";
+  updateMemberChrome();
+  showPanel("dashboard");
+  showToast(`You’re in. Welcome to Chinstrap.`);
+}
+
+function updateMemberChrome() {
+  const m = state.member;
+  if (!m) return;
+  const name = m.profile.fullName || m.name;
+  document.querySelector(".nav-profile strong").textContent = name;
+  document.querySelector(".nav-profile .avatar").textContent = name.split(/[\s._-]+/).map((part) => part[0] || "").join("").slice(0, 2).toUpperCase();
+  document.querySelector(".nav-profile small").textContent = `${personas[m.role].label} · Free`;
+}
+
+/* ---------- B) In-app profile completion (inside the app shell, sidebar visible) ---------- */
+
+const profileRoot = document.getElementById("profile-setup-root");
+
+function renderProfileSetup() {
+  const m = state.member;
+  if (!m) {
+    profileRoot.innerHTML = '<p class="profile-setup__empty">Create an account to set up your profile.</p>';
+    return;
+  }
+  const flow = profileFlow(m.role);
+  m.setupIndex = Math.max(0, Math.min(flow.length - 1, m.setupIndex));
+  const step = flow[m.setupIndex];
+  const last = m.setupIndex === flow.length - 1;
+  const quest = questRoles.has(m.role);
+  profileRoot.innerHTML = `<header class="profile-setup__head"><div><span class="panel-kicker"><i class="fa-solid fa-id-card" aria-hidden="true"></i> Profile setup · ${personas[m.role].label}</span><p class="profile-setup__lede">${quest ? "Play 1 of your Insight quest. Finish this and leave one review to unlock a free Insight Athlete credit." : "Help people find and trust you. You can come back to this anytime."}</p></div><button class="button button--text" type="button" data-panel="dashboard">Save &amp; exit</button></header>
+    <ol class="profile-setup__steps">${flow.map((s, i) => `<li class="${i === m.setupIndex ? "current" : i < m.setupIndex ? "complete" : ""}"><span>${i < m.setupIndex ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : i + 1}</span>${s.title}</li>`).join("")}</ol>
+    <form class="surface profile-setup__card" id="profile-setup-form" novalidate>${renderStep(step, m.role, m.profile, { prefix: "setup", headingTag: "h2", gridClass: "form-grid", roleClass: "" })}
+      <footer class="profile-setup__actions"><button class="button button--secondary" type="button" data-setup-back ${m.setupIndex === 0 ? "hidden" : ""}>Back</button>${step.skippable ? `<button class="skip-link" type="button" data-setup-skip>${step.skippable} →</button>` : ""}<button class="button button--primary" type="submit">${last ? "Finish profile" : "Continue"} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></footer>
+    </form>`;
+  syncConditional(document.getElementById("profile-setup-form"));
+}
+
+function captureProfileSetup() {
+  const form = document.getElementById("profile-setup-form");
+  if (form && state.member) Object.assign(state.member.profile, readValues(form));
+}
+
+function advanceProfileSetup(skipped = false) {
+  const m = state.member;
+  const form = document.getElementById("profile-setup-form");
+  const flow = profileFlow(m.role);
+  const step = flow[m.setupIndex];
+  if (!skipped && !validateStep(form, step, m.role)) return;
+  captureProfileSetup();
+  if (m.setupIndex < flow.length - 1) {
+    m.setupIndex += 1;
+    renderProfileSetup();
+    document.querySelector("#profile-setup-form h2")?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+  if (step.key === "link") {
+    if (!skipped && m.profile.athlete && !m.profile.linkRequest) m.profile.linkRequest = m.profile.athlete;
+    if (skipped && !m.profile.linkRequest) m.profile.athlete = "";
+  }
+  m.profileDone = true;
+  updateMemberChrome();
+  showPanel("dashboard");
+  const linked = m.profile.linkRequest ? `Link request sent to ${lookupLabel("athletes", m.profile.linkRequest)}. ` : "";
+  showToast(questRoles.has(m.role) && !m.reviewDone ? `${linked}Profile complete. One play left: leave a review.` : `${linked}Profile complete.`);
+  checkQuestReward();
+}
+
+/* ---------- C) Home quest banner (Athlete + Parent only) ---------- */
+
+function renderHomeQuest() {
+  const root = document.getElementById("home-quest");
+  const m = state.member;
+  if (!root) return;
+  if (!m) {
+    root.innerHTML = "";
+    return;
+  }
+  if (questRoles.has(m.role)) {
+    root.innerHTML = m.questDismissed ? "" : renderQuestBanner(m.role, m, {
+      profile: 'data-panel="profile-setup"',
+      review: 'data-review-open',
+      insight: 'data-panel="insight"',
+      dismiss: "data-quest-dismiss",
+    });
+    return;
+  }
+  // TODO(incentive): Coach / Agent / Organization need their own incentive. Do not reuse the Insight quest banner.
+  root.innerHTML = m.profileDone ? "" : `<button type="button" class="profile-nudge" data-panel="profile-setup"><i class="fa-solid fa-id-card" aria-hidden="true"></i><span><strong>Finish your ${personas[m.role].label.toLowerCase()} profile</strong><small>Add your organization, team and verification.</small></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>`;
+}
+
+function checkQuestReward() {
+  const m = state.member;
+  if (!m || !questRoles.has(m.role) || m.creditGranted || !m.profileDone || !m.reviewDone) return;
+  m.creditGranted = true;
+  m.questDismissed = false;
+  const badge = document.querySelector('.sidebar-nav [data-panel="insight"] b');
+  if (badge) badge.textContent = String(Number(badge.textContent) + 1);
+  renderHomeQuest();
+  showToast("Quest complete. Your free Insight Athlete credit is unlocked.");
 }
 
 function updateComparison() {
@@ -194,6 +450,8 @@ function updateComparison() {
 
 function authenticatePrototype() {
   state.isAuthenticated = true;
+  state.isGuest = false;
+  syncGuestPreviews();
   const destination = state.pendingPanel || "dashboard";
   state.pendingPanel = "dashboard";
   showPanel(destination);
@@ -203,14 +461,7 @@ function authenticatePrototype() {
 document.addEventListener("click", (event) => {
   const screenButton = event.target.closest("[data-screen]");
   if (screenButton) {
-    if (screenButton.dataset.role) {
-      selectOnboardingRole(screenButton.dataset.role);
-    }
-    if (screenButton.dataset.stepStart) {
-      setOnboardingStep(Number(screenButton.dataset.stepStart));
-    } else if (screenButton.dataset.screen === "onboarding") {
-      setOnboardingStep(1);
-    }
+    if (screenButton.dataset.screen === "onboarding") startOnboarding(screenButton.dataset.role || state.onboarding.role);
     showScreen(screenButton.dataset.screen);
   }
 
@@ -228,6 +479,8 @@ document.addEventListener("click", (event) => {
 
   if (event.target.closest("[data-logout]")) {
     state.isAuthenticated = false;
+    state.isGuest = false;
+    syncGuestPreviews();
     state.pendingPanel = "dashboard";
     showScreen("landing");
     showToast("You’re signed out. Your private workspace is locked.");
@@ -236,17 +489,33 @@ document.addEventListener("click", (event) => {
   const demoLogin = event.target.closest("[data-demo-login]");
   if (demoLogin) authenticatePrototype();
 
-  const roleChoice = event.target.closest("[data-role-choice]");
-  if (roleChoice) {
-    selectOnboardingRole(roleChoice.dataset.roleChoice);
-    setOnboardingStep(1);
-    roleChoice.focus({ preventScroll: true });
-  }
-
-  if (event.target.closest("[data-setup-skip]")) setOnboardingStep(state.onboardingStep + 1);
+  const roleChoice = event.target.closest("[data-ob-role]");
+  if (roleChoice && !roleChoice.disabled) selectRole(roleChoice.dataset.obRole);
 
   const onboardingJump = event.target.closest("[data-onboarding-jump]");
-  if (onboardingJump) setOnboardingStep(Number(onboardingJump.dataset.onboardingJump));
+  if (onboardingJump && Number(onboardingJump.dataset.onboardingJump) < state.onboarding.index) {
+    captureOnboarding();
+    setOnboardingStep(Number(onboardingJump.dataset.onboardingJump));
+  }
+
+  const social = event.target.closest("[data-ob-social]");
+  if (social) {
+    state.onboarding.social = true;
+    completeSignup(social.dataset.obSocial);
+  }
+
+  if (event.target.closest("[data-quest-dismiss]") && state.member) {
+    state.member.questDismissed = true;
+    renderHomeQuest();
+  }
+
+  if (event.target.closest("[data-setup-skip]")) advanceProfileSetup(true);
+
+  if (event.target.closest("[data-setup-back]") && state.member) {
+    captureProfileSetup();
+    state.member.setupIndex -= 1;
+    renderProfileSetup();
+  }
 
   const interest = event.target.closest(".interest-grid button");
   if (interest) interest.classList.toggle("selected");
@@ -290,6 +559,29 @@ document.addEventListener("click", (event) => {
 
   const reviewView = event.target.closest("[data-review-view]");
   if (reviewView) showReviewDetail(reviewView.closest("[data-review-card]"));
+
+  if (event.target.closest("[data-guest]")) enterGuest();
+
+  if (event.target.closest("[data-ra-join]")) {
+    closeReviewStory();
+    inviteToJoin(state.panel === "reviews" ? "Join free to read every review." : "Join free to see everything on Chinstrap.", state.panel);
+    return;
+  }
+  if (event.target.closest("[data-ra-signin]")) {
+    closeReviewStory();
+    state.pendingPanel = state.panel;
+    showScreen("login");
+    return;
+  }
+  const storyButton = event.target.closest("[data-ra-open]");
+  if (storyButton) openReviewStory(storyButton.dataset.raOpen);
+  if (event.target.closest("[data-ra-close]")) closeReviewStory();
+
+  // Writing a review needs an account: invite guests to join first.
+  if (!state.isAuthenticated && event.target.closest("[data-review-entity], [data-review-open], [data-modal]")) {
+    inviteToJoin("Join free to share your experience. It only takes a minute.");
+    return;
+  }
 
   const reviewEntity = event.target.closest("[data-review-entity]");
   if (reviewEntity) openReviewModal(reviewEntity.dataset.reviewEntity, reviewEntity.dataset.reviewKind);
@@ -345,20 +637,32 @@ document.addEventListener("click", (event) => {
   }
 });
 
-document.getElementById("step-next").addEventListener("click", () => {
-  if (state.onboardingStep < 6) setOnboardingStep(state.onboardingStep + 1);
-  else {
-    state.isAuthenticated = true;
-    state.pendingPanel = "dashboard";
-    showPanel("dashboard");
-    const journey = journeys[getOnboardingRole()];
-    document.querySelector(".nav-profile small").textContent = `${journey.label} · Demo`;
-    showToast(`Your ${journey.label.toLowerCase()} setup is ready. Welcome to the demo workspace.`);
-  }
+onboardingForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const flow = onboardingFlow();
+  const step = flow[state.onboarding.index];
+  if (!validateStep(onboardingForm, step, state.onboarding.role)) return;
+  captureOnboarding();
+  if (step.kind === "email") showToast(`We sent a 6-digit code to ${state.onboarding.values.email}.`);
+  if (step.kind === "code") showToast("Email verified.");
+  if (state.onboarding.index < flow.length - 1) setOnboardingStep(state.onboarding.index + 1);
+  else completeSignup();
+});
+
+document.addEventListener("submit", (event) => {
+  if (event.target.id !== "profile-setup-form") return;
+  event.preventDefault();
+  advanceProfileSetup();
 });
 
 document.getElementById("step-back").addEventListener("click", () => {
-  setOnboardingStep(state.onboardingStep - 1);
+  captureOnboarding();
+  setOnboardingStep(state.onboarding.index - 1);
+});
+
+installOnboardingControls({
+  notify: showToast,
+  onLink: (id) => showToast(`Link request sent to ${lookupLabel("athletes", id)}.`),
 });
 
 document.getElementById("login-form").addEventListener("submit", (event) => {
@@ -421,7 +725,15 @@ document.getElementById("review-submit").addEventListener("click", () => {
     return;
   }
   closeReviewModal();
-  showToast(`Review for ${state.reviewTarget} saved. Verification is next.`);
+  const firstReview = !state.hasReviewed;
+  state.hasReviewed = true;
+  renderReviews();
+  showToast(firstReview ? `Thanks for reviewing ${state.reviewTarget}. Every review is now unlocked for you.` : `Review for ${state.reviewTarget} saved. Verification is next.`);
+  if (state.member && !state.member.reviewDone) {
+    state.member.reviewDone = true;
+    renderHomeQuest();
+    checkQuestReward();
+  }
 });
 
 document.getElementById("review-entity-search").addEventListener("input", filterReviewEntities);
@@ -448,6 +760,13 @@ if (initialRoute === "home") showScreen("landing", false);
 else if (initialRoute === "login") showScreen("login", false);
 else if (initialRoute === "onboarding") showScreen("onboarding", false);
 else showPanel(document.getElementById(`panel-${initialRoute}`) ? initialRoute : "dashboard", false);
-selectOnboardingRole("parent");
-setOnboardingStep(1);
+startOnboarding();
+renderHomeQuest();
+renderReviews();
+window.__feedbackContext = () => ({
+  screen: state.screen,
+  panel: state.screen === "app" ? state.panel : undefined,
+  role: state.member?.role || (state.isAuthenticated ? "demo" : "guest"),
+  step: state.screen === "onboarding" ? onboardingFlow()[state.onboarding.index]?.key : state.panel === "profile-setup" ? profileFlow(state.member?.role)[state.member?.setupIndex || 0]?.key : undefined,
+});
 updateComparison();

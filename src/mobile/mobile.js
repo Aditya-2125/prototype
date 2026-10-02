@@ -1,5 +1,20 @@
-import { journeys } from "../onboarding.js";
+import {
+  journeys,
+  personas,
+  signupFlow,
+  profileFlow,
+  renderStep,
+  readValues,
+  validateStep,
+  syncConditional,
+  installOnboardingControls,
+  lookupLabel,
+  profileFrom,
+  questRoles,
+  renderQuestBanner,
+} from "../onboarding.js";
 import { createAuth } from "./auth.js";
+import { renderGuestPreview, GUEST_PREVIEW } from "../review-access.js";
 import { createInsight } from "./insight.js";
 import { createReviews } from "./reviews.js";
 import { photoPicker, postPhoto, photoIsLoading, selectPostPhoto, handlePhotoAction } from "./post-photo.js";
@@ -242,11 +257,20 @@ let route = "",
   selectedComparison = [...state.saved].slice(0, 2),
   depth = 0,
   toastTimer;
-let onboarding = state.onboarding || {
-  role: state.profile.role,
-  step: 1,
-  drafts: {},
-};
+// v2 = signup only (role → email → code → password). Drafts saved by older flows are discarded.
+const SIGNUP_VERSION = 2;
+const freshOnboarding = () => ({
+  v: SIGNUP_VERSION,
+  role: "",
+  index: 0,
+  values: {},
+  social: false,
+});
+if (state.onboarding && state.onboarding.v !== SIGNUP_VERSION) {
+  state.onboarding = null;
+  save();
+}
+let onboarding = state.onboarding || freshOnboarding();
 const main = document.getElementById("app-content");
 const header = document.getElementById("app-header");
 const tabs = [
@@ -275,6 +299,8 @@ const api = {
   toast,
   refresh,
   startOnboarding,
+  socialSignup,
+  signedIn,
 };
 const auth = createAuth(api);
 const insightApp = createInsight(api);
@@ -283,7 +309,6 @@ const authRoutes = [
   "welcome",
   "login",
   "signup",
-  "verify-email",
   "forgot-password",
   "reset-code",
   "reset-password",
@@ -411,8 +436,58 @@ function postCard(post) {
     state.savedPosts.includes(post.id) ? "solid" : "regular"
   )}</button></footer></article>`;
 }
+function questProgress() {
+  const m = state.member;
+  return {
+    profileDone: Boolean(m?.profileDone),
+    reviewDone: Boolean(m) && state.reviews.length > (m.reviewBaseline || 0),
+  };
+}
+function checkQuestReward() {
+  const m = state.member;
+  if (!m || !questRoles.has(m.role) || m.creditGranted || !signedIn()) return;
+  const progress = questProgress();
+  if (!progress.profileDone || !progress.reviewDone) return;
+  m.creditGranted = true;
+  m.questDismissed = false;
+  state.credits += 1;
+  save();
+  toast("Quest complete. Your free Insight Athlete credit is unlocked.");
+}
+function homeQuest() {
+  const m = state.member;
+  if (!m || !signedIn()) return "";
+  if (questRoles.has(m.role))
+    return m.questDismissed
+      ? ""
+      : renderQuestBanner(
+          m.role,
+          questProgress(),
+          {
+            profile: 'data-go="profile-setup"',
+            review: 'data-go="write-review"',
+            insight: 'data-go="insight"',
+            dismiss: 'data-action="dismiss-quest"',
+          },
+          { variant: "mobile" }
+        );
+  // TODO(incentive): Coach / Agent / Organization need their own incentive. Do not reuse the Insight quest banner.
+  return m.profileDone
+    ? ""
+    : `<button class="profile-nudge" data-go="profile-setup">${icon(
+        "id-card"
+      )}<span><strong>Finish your ${journeys[
+        m.role
+      ].label.toLowerCase()} profile</strong><small>Add your organization, team and verification.</small></span>${icon(
+        "arrow-right"
+      )}</button>`;
+}
+const guestActions = {
+  join: 'data-review-access="join"',
+  signIn: 'data-review-access="signin"',
+};
 function home() {
-  return `<div class="page restored-home"><section class="hero-card">${img(
+  return `<div class="page restored-home">${homeQuest()}<section class="hero-card">${img(
     "hero-cinematic-v2.png",
     "Athletes coming together before a game"
   )}<span class="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span><h2>Big dreams.<br />Better next moves.</h2><p>Find your people. Discover your fit.<br />Build a journey that’s yours.</p>${button(
@@ -437,16 +512,21 @@ function home() {
   )}<div class="horizontal-cards">${programs
     .slice(0, 3)
     .map(programCard)
-    .join("")}</div>${heading(
-    "From your circle",
-    "View feed",
-    "community"
-  )}${postCard(basePosts[0])}${heading("Make your voice count")}${row(
-    "star",
-    "Share your experience",
-    "Help another athlete make a better decision.",
-    "reviews"
+    .join("")}</div>${guestOr(
+    "home",
+    `${heading("From your circle", "View feed", "community")}${postCard(
+      basePosts[0]
+    )}${heading("Make your voice count")}${row(
+      "star",
+      "Share your experience",
+      "Help another athlete make a better decision.",
+      "reviews"
+    )}`
   )}</div>`;
+}
+/** Members see the content; guests see it blurred beneath an invitation to join. */
+function guestOr(page, html, count = 0) {
+  return signedIn() ? html : renderGuestPreview(page, "", html, guestActions, count);
 }
 function discover() {
   return `<div class="page"><h2>Find where you belong.</h2><p class="subcopy">Good decisions start with the full picture.</p><label class="search-field">${icon(
@@ -481,8 +561,17 @@ function filterResults() {
   document.getElementById("result-count").textContent = `${found.length} ${
     found.length === 1 ? "match" : "matches"
   } near Chicago`;
+  const cap = signedIn() ? found.length : GUEST_PREVIEW.explore;
   document.getElementById("discover-results").innerHTML = found.length
-    ? found.map(programCard).join("")
+    ? found.length > cap
+      ? renderGuestPreview(
+          "explore",
+          found.slice(0, cap).map(programCard).join(""),
+          found.slice(cap, cap + 2).map(programCard).join(""),
+          guestActions,
+          found.length - cap
+        )
+      : found.map(programCard).join("")
     : `<div class="empty">${icon(
         "magnifying-glass"
       )}<h3>No matches yet</h3><p>Try another sport, name, or a wider distance.</p><button class="secondary" data-action="reset-filters">Reset search & filters</button></div>`;
@@ -555,10 +644,9 @@ function programDetail(id) {
     "Real experiences",
     `${p.reviews} reviews`,
     `reviews/${p.id}`
-  )}${reviewCard(
-    "Support that goes beyond the game",
-    "The coaches gave specific feedback and helped us understand the development plan. Communication was consistent throughout the season.",
-    "Taylor Kim"
+  )}${reviewApp.reviewsFor(
+    { id: p.id, name: p.name, type: "club", count: p.reviews },
+    { limit: 1, compact: true }
   )}<div class="two-actions">${button(
     "Write a review",
     `write-review/${p.id}`,
@@ -612,7 +700,14 @@ function community() {
     )
     .join("")}</div>${
     posts.length
-      ? posts.map(postCard).join("")
+      ? signedIn() || posts.length <= GUEST_PREVIEW.community
+        ? posts.map(postCard).join("")
+        : renderGuestPreview(
+            "community",
+            posts.slice(0, GUEST_PREVIEW.community).map(postCard).join(""),
+            posts.slice(GUEST_PREVIEW.community, GUEST_PREVIEW.community + 2).map(postCard).join(""),
+            guestActions
+          )
       : `<div class="empty">${icon("bookmark", "regular")}<h3>${
           feedFilter === "Saved"
             ? "Your favorite moments, together."
@@ -1032,22 +1127,6 @@ function editProfile() {
     state.profile.bio
   )}</textarea></label><button class="primary">Save profile</button></form></div>`;
 }
-function reviewCard(title, text, name = "Jamie Smith", stars = 5) {
-  return `<article class="card review-card"><header>${avatar(
-    "social-avatar-3.png",
-    "small"
-  )}<div class="person-copy"><strong>${esc(
-    name
-  )}</strong><small style="color:#ba9343">${Array.from({ length: stars }, () =>
-    icon("star")
-  ).join("")}</small></div></header><h3>${esc(title)}</h3><p>${esc(
-    text
-  )}</p>${badge(
-    name === state.profile.name
-      ? "Pending verification"
-      : "Verified relationship"
-  )}</article>`;
-}
 function verification() {
   const j = journeys[state.profile.role];
   return `<div class="page"><h2>Trust has a clear meaning.</h2><p class="subcopy">Choose one way to support your ${j.label.toLowerCase()} profile.</p><div class="card"><span class="eyebrow">VERIFICATION STATUS</span><h3 style="margin-top:10px">${esc(
@@ -1103,6 +1182,7 @@ const publicScreens = new Set([
   "notification-settings",
   "about",
   "help",
+  "review-story",
   ...authRoutes,
 ]);
 function requiresAccount(screen, id) {
@@ -1235,8 +1315,8 @@ function settings() {
             row(
               "id-card",
               "Profile setup",
-              "Your role and sports background",
-              "onboarding"
+              "Your sport, school, team and verification",
+              "profile-setup"
             )
         )
       : ""
@@ -1476,142 +1556,96 @@ function achievements() {
     '<div class="card"><h3>A story worth keeping</h3><p>Add your first milestone above. Small steps count, too.</p></div>'
   }</div>`;
 }
-function onboardingField(f, i) {
-  const name = `field-${i}`,
-    value =
-      onboarding.drafts[`${onboarding.role}-${onboarding.step}`]?.[name] || "";
-  return `<label>${esc(f.label)}${
-    f.type === "select"
-      ? `<select name="${name}"><option value="">Select an option</option>${f.options
-          .map(
-            (o) => `<option ${o === value ? "selected" : ""}>${esc(o)}</option>`
-          )
-          .join("")}</select>`
-      : `<input name="${name}" type="${f.type}" value="${esc(
-          value
-        )}" placeholder="${esc(f.placeholder)}" ${
-          onboarding.step === 2 && (i === 0 || f.type === "email")
-            ? "required"
-            : ""
-        } ${f.type === "number" ? 'min="1900" max="2100"' : ""} />`
-  }</label>`;
+function onboardingFlow() {
+  return signupFlow({ social: onboarding.social });
+}
+function currentOnboardingStep() {
+  const flow = onboardingFlow();
+  onboarding.index = Math.max(0, Math.min(flow.length - 1, onboarding.index));
+  return flow[onboarding.index];
 }
 function onboardingPage() {
-  const j = journeys[onboarding.role],
-    step = onboarding.step;
-  let body = "";
-  if (step === 1)
-    body = `<h2>Let’s find your place<br />in the game.</h2><p class="subcopy">Choose your main role. We’ll tailor your profile and tools around you.</p><div class="web-role-choices">${Object.entries(
-      journeys
-    )
-      .map(
-        ([key, v], i) =>
-          `<button type="button" class="role-choice ${
-            onboarding.role === key ? "active" : ""
-          }" data-role="${key}" aria-pressed="${
-            onboarding.role === key
-          }">${icon(
-            [
-              "person-running",
-              "people-roof",
-              "clipboard-user",
-              "briefcase",
-              "building",
-            ][i]
-          )}<span><strong>${
-            [
-              "I’m an athlete",
-              "I’m a parent",
-              "I’m a coach or director",
-              "I’m an agent or advisor",
-              "I represent an organization",
-            ][i]
-          }</strong><small>${
-            [
-              "Build your profile and find your next opportunity",
-              "Support your athlete’s next chapter",
-              "Connect your expertise with your community",
-              "Grow your professional network",
-              "Manage your team or organization",
-            ][i]
-          }</small></span><i class="fa-solid fa-circle-check role-selected" aria-hidden="true"></i></button>`
-      )
-      .join("")}</div>`;
-  if (step === 2 || step === 3) {
-    const part = step === 2 ? j.profile : j.context;
-    body = `<h2>${part[0]}</h2><p class="subcopy">${
-      part[1]
-    }</p><div class="form">${part[2].map(onboardingField).join("")}</div>`;
-  }
-  if (step === 4)
-    body = `<h2>${j.connectionTitle}</h2><p class="subcopy">${
-      j.connectionCopy
-    }</p><div class="form">${j.connections
-      .map(
-        ([name, copy], i) =>
-          `<div class="card"><h3>${name}</h3><p>${copy}</p><label style="margin-top:12px">Email address<input type="email" name="invite-${i}" placeholder="name@example.com" value="${esc(
-            onboarding.drafts[`${onboarding.role}-4`]?.[`invite-${i}`] || ""
-          )}" /></label></div>`
-      )
-      .join(
-        ""
-      )}</div><p class="note">Optional. You can connect with people later from your profile.</p>`;
-  if (step === 5)
-    body = `<h2>Choose how you want to verify.</h2><p class="subcopy">Choose a method that fits your role, or finish this later. Your evidence stays private.</p><div class="form"><div class="web-verification-options">${j.methods
-      .map(
-        ([name, copy, type], i) =>
-          `<label><input type="radio" name="method" data-onboarding-method value="${i}" ${
-            Number(onboarding.drafts[`${onboarding.role}-5`]?.method || 0) === i
-              ? "checked"
-              : ""
-          } /><i class="fa-solid fa-${
-            type === "email"
-              ? "envelope"
-              : type === "url"
-              ? "link"
-              : type === "file"
-              ? "file-shield"
-              : "user-check"
-          }" aria-hidden="true"></i><span><strong>${esc(
-            name
-          )}</strong><small>${esc(copy)}</small></span></label>`
-      )
-      .join("")}</div><div id="onboarding-proof">${verificationInput(
-      j.methods[Number(onboarding.drafts[`${onboarding.role}-5`]?.method || 0)]
-    ).replace(
-      " required",
-      ""
-    )}</div></div><p class="note">You can finish verification later in Settings.</p>`;
-  if (step === 6)
-    body = `<h2>Your profile. Your choices.</h2><p class="subcopy">Start free and choose what you share.</p><div class="form">${j.plans
-      .map(
-        ([name, price, copy], i) =>
-          `<label class="card check-row"><span><strong>${name} · ${price}</strong><p>${copy}</p></span><input type="radio" name="plan" value="${name}" ${
-            i === 0 ? "checked" : ""
-          } /></label>`
-      )
-      .join("")}${j.privacy
-      .map(
-        (p, i) =>
-          `<label class="check-row"><span>${p}</span><input type="checkbox" name="privacy-${i}" /></label>`
-      )
-      .join(
-        ""
-      )}</div><p class="note" style="margin-top:20px">You can update your preferences and access plan in Settings.</p>`;
-  return `<div class="page web-onboarding"><div class="web-setup-progress"><span>STEP ${step} OF 6</span><strong>${
-    j.steps[step - 1]
-  }</strong><div class="web-step-dots" aria-label="Step ${step} of 6">${j.steps
+  const flow = onboardingFlow(),
+    step = currentOnboardingStep();
+  const social = `<div class="auth-divider"><span>or continue with</span></div><div class="social-signin"><button type="button" class="secondary" data-ob-social="google">${icon(
+    "google",
+    "brands"
+  )} Google</button><button type="button" class="secondary" data-ob-social="apple">${icon(
+    "apple",
+    "brands"
+  )} Apple</button></div>`;
+  const body = renderStep(step, onboarding.role, onboarding.values, {
+    prefix: "m",
+    headingTag: "h2",
+    gridClass: "form",
+    copyClass: "subcopy",
+    roleClass: "web-role-choices",
+    social,
+  });
+  return `<div class="page web-onboarding"><div class="web-setup-progress"><span>STEP ${
+    onboarding.index + 1
+  } OF ${flow.length}</span><strong>${
+    step.title
+  }</strong><div class="web-step-dots" aria-label="Step ${
+    onboarding.index + 1
+  } of ${flow.length}">${flow
     .map(
-      (label, i) =>
+      (s, i) =>
         `<span class="${
-          i + 1 === step ? "current" : i + 1 < step ? "complete" : ""
-        }" title="${label}" ${i + 1 === step ? 'aria-current="step"' : ""}>${
-          i + 1 < step ? icon("check") : i + 1
-        }</span>`
+          i === onboarding.index ? "current" : i < onboarding.index ? "complete" : ""
+        }" title="${s.title}" ${
+          i === onboarding.index ? 'aria-current="step"' : ""
+        }>${i < onboarding.index ? icon("check") : i + 1}</span>`
     )
     .join(
       ""
     )}</div></div><form id="onboarding-form" data-form="onboarding" novalidate><div class="onboarding-content">${body}</div></form></div>`;
+}
+/* In-app profile completion: a normal app screen, so the tab bar stays visible. */
+function profileSetupPage() {
+  const m = state.member;
+  if (!m)
+    return emptyPage(
+      "Your profile is ready to grow.",
+      "Profile setup is available to newly created accounts."
+    );
+  const flow = profileFlow(m.role);
+  const setup = state.profileSetup || (state.profileSetup = { index: 0, values: {} });
+  setup.index = Math.max(0, Math.min(flow.length - 1, setup.index));
+  const step = flow[setup.index],
+    last = setup.index === flow.length - 1;
+  const body = renderStep(step, m.role, setup.values, {
+    prefix: "ms",
+    headingTag: "h2",
+    gridClass: "form",
+    copyClass: "subcopy",
+    roleClass: "web-role-choices",
+  });
+  return `<div class="page m-setup"><div class="m-setup__kicker"><span class="eyebrow">${
+    questRoles.has(m.role) ? "INSIGHT QUEST · PLAY 1" : "PROFILE SETUP"
+  } · STEP ${setup.index + 1} OF ${flow.length}</span>${button(
+    "Save &amp; exit",
+    "home"
+  )}</div><div class="m-setup__progress" aria-hidden="true">${flow
+    .map(
+      (_, i) =>
+        `<span class="${
+          i === setup.index ? "current" : i < setup.index ? "complete" : ""
+        }"></span>`
+    )
+    .join(
+      ""
+    )}</div><form id="profile-setup-form" data-form="profile-setup" novalidate><div class="onboarding-content">${body}</div><div class="m-setup__actions">${
+    setup.index > 0
+      ? '<button type="button" class="secondary" data-action="setup-back">Back</button>'
+      : ""
+  }<button class="primary" type="submit">${
+    last ? "Finish profile" : "Continue"
+  } ${icon("arrow-right")}</button>${
+    step.skippable
+      ? `<button type="button" class="text-button full" data-action="setup-skip">${step.skippable}</button>`
+      : ""
+  }</div></form></div>`;
 }
 const titles = {
   home: "Your next move.",
@@ -1630,6 +1664,7 @@ const titles = {
   chat: "Conversation",
   reviews: "Reviews",
   "write-review": "Write a review",
+  "review-story": "Review",
   verification: "Verification",
   settings: "Settings",
   billing: "Plan & access",
@@ -1637,7 +1672,8 @@ const titles = {
   about: "About Chinstrap",
   welcome: "Chinstrap",
   login: "Welcome back",
-  onboarding: "Your journey",
+  onboarding: "Join Chinstrap",
+  "profile-setup": "Complete your profile",
   "edit-profile": "Edit profile",
   compose: "Create a post",
   comments: "Comments",
@@ -1647,7 +1683,6 @@ Object.assign(titles, {
   discover: "Explore",
   inbox: "Messages",
   signup: "Create account",
-  "verify-email": "Verify email",
   "forgot-password": "Account recovery",
   "reset-code": "Verify code",
   "reset-password": "Reset password",
@@ -1682,12 +1717,14 @@ const parents = {
   chat: "community/messages",
   reviews: "reviews",
   "write-review": "reviews",
+  "review-story": "reviews",
   "review-verification": "reviews",
   verification: "home",
   settings: "home",
   billing: "insight",
   notifications: "home",
   "edit-profile": "home",
+  "profile-setup": "home",
   compose: "community",
   comments: "community",
   about: "home",
@@ -1701,13 +1738,33 @@ const parents = {
   "notification-settings": "home",
   help: "home",
 };
+function onboardingFooter() {
+  const step = currentOnboardingStep(),
+    flow = onboardingFlow(),
+    persona = personas[onboarding.role];
+  const label =
+    onboarding.index === flow.length - 1
+      ? "Enter Chinstrap"
+      : { role: "Continue", email: "Send code", code: "Verify email" }[step.kind];
+  return `<div class="setup-footer-copy">${
+    persona ? `Joining as ${persona.article}` : "Choose your role to continue"
+  }</div><div><button class="secondary" data-action="back">Back</button><button class="primary" type="submit" form="onboarding-form">${label} ${icon(
+    "arrow-right"
+  )}</button></div>${
+    step.skippable
+      ? `<button class="text-button full" data-action="skip-onboarding">${step.skippable}</button>`
+      : ""
+  }`;
+}
 function render(resetScroll = true) {
+  checkQuestReward();
   route = decodeURIComponent(
     location.hash.slice(1) || (state.session ? "home" : "welcome")
   );
   const [screen, id] = route.split("/");
   if (screen === "signup") {
-    startOnboarding(!state.onboarding, true);
+    // Like the web app, every "Create account" entry starts at step 1 (role).
+    startOnboarding(true, true);
     return;
   }
   const isTab = tabs.some(([r]) => r === screen) && !id;
@@ -1777,15 +1834,7 @@ function render(resetScroll = true) {
   setupFooter.hidden = screen !== "onboarding";
   setupFooter.innerHTML =
     screen === "onboarding"
-      ? `<div class="setup-footer-copy">Setting up ${
-          journeys[onboarding.role].article
-        } profile</div><div><button class="secondary" data-action="back">Back</button><button class="primary" type="submit" form="onboarding-form">${
-          onboarding.step === 6 ? "Create my workspace" : "Continue"
-        } ${icon("arrow-right")}</button></div>${
-          [4, 5].includes(onboarding.step)
-            ? '<button class="text-button full" data-action="skip-onboarding">Skip for now</button>'
-            : ""
-        }`
+      ? onboardingFooter()
       : "";
 
   const tabBar = document.getElementById("tab-bar");
@@ -1831,6 +1880,7 @@ function render(resetScroll = true) {
     notifications,
     about,
     onboarding: onboardingPage,
+    "profile-setup": profileSetupPage,
     connections,
     achievements,
     ...auth.screens,
@@ -1851,113 +1901,148 @@ function render(resetScroll = true) {
       )}${button("Create account", "signup", "text-button")}</div>`;
     });
   if (screen === "discover") filterResults();
-  if (screen === "onboarding") restoreOnboarding();
+  if (screen === "onboarding") {
+    const form = document.getElementById("onboarding-form");
+    if (form) syncConditional(form);
+  }
   if (resetScroll) main.scrollTop = 0;
   if (screen === "chat" && signedIn()) main.scrollTop = main.scrollHeight;
   document.title = `${title} — Chinstrap Mobile`;
 }
 function startOnboarding(fresh = false, replace = false) {
-  if (fresh) onboarding = { role: state.profile.role, step: 1, drafts: {} };
-  const key = `${onboarding.role}-2`;
-  if (!onboarding.drafts[key])
-    onboarding.drafts[key] =
-      onboarding.role === "organization"
-        ? {
-            "field-0":
-              state.profile.role === "organization"
-                ? state.profile.name
-                : "Northstar Academy",
-            "field-3": state.profile.city,
-            "field-4": state.profile.name,
-            "field-5": state.profile.email,
-          }
-        : {
-            "field-0": state.profile.name,
-            "field-2": state.profile.email,
-            "field-3": state.profile.city,
-          };
+  // Members finish their persona details inside the app, not in the signup wizard.
+  if (signedIn() && state.session?.mode === "signed-in") {
+    go("profile-setup", replace);
+    return;
+  }
+  if (fresh) onboarding = freshOnboarding();
   state.onboarding = onboarding;
   save();
   go("onboarding", replace);
 }
+function socialSignup(provider) {
+  if (!state.onboarding) onboarding = freshOnboarding();
+  onboarding.social = true;
+  onboarding.provider = provider;
+  state.onboarding = onboarding;
+  if (personas[onboarding.role]) {
+    completeSignup(provider);
+    return;
+  }
+  // Role first: a social sign-up before choosing a role returns to role selection.
+  onboarding.index = 0;
+  save();
+  go("onboarding", true);
+  refresh();
+}
 function captureOnboarding() {
   const form = document.getElementById("onboarding-form");
-  if (!form) return;
-  const data = Object.fromEntries(new FormData(form));
-  for (const key of Object.keys(data))
-    if (data[key] instanceof File) delete data[key];
-  onboarding.drafts[`${onboarding.role}-${onboarding.step}`] = data;
+  if (!form || !form.querySelector(".ob-grid")) return;
+  Object.assign(onboarding.values, readValues(form));
   state.onboarding = onboarding;
   save();
 }
-function restoreOnboarding() {
-  const data = onboarding.drafts[`${onboarding.role}-${onboarding.step}`];
-  if (!data) return;
-  const form = document.getElementById("onboarding-form");
-  if (onboarding.step === 5 && data.method) {
-    form.elements.method.value = data.method;
-    document.getElementById("onboarding-proof").innerHTML = verificationInput(
-      journeys[onboarding.role].methods[Number(data.method)]
-    ).replace(" required", "");
-  }
-  for (const el of form.elements) {
-    if (!el.name || el.type === "file") continue;
-    if (el.type === "radio") el.checked = data[el.name] === el.value;
-    else if (el.type === "checkbox") el.checked = el.name in data;
-    else if (data[el.name] !== undefined) el.value = data[el.name];
-  }
+function showOnboardingStep(index) {
+  onboarding.index = index;
+  state.onboarding = onboarding;
+  save();
+  render();
+  main.querySelector(".onboarding-content h2")?.focus({ preventScroll: true });
 }
 function advanceOnboarding() {
+  const form = document.getElementById("onboarding-form");
+  const step = currentOnboardingStep();
+  if (!validateStep(form, step, onboarding.role)) return;
   captureOnboarding();
-  if (onboarding.step < 6) {
-    onboarding.step++;
-    state.onboarding = onboarding;
-    save();
-    render();
-    main.focus({ preventScroll: true });
+  if (step.kind === "email")
+    toast(`We sent a 6-digit code to ${onboarding.values.email}.`);
+  if (step.kind === "code") toast("Email verified.");
+  if (onboarding.index < onboardingFlow().length - 1) {
+    showOnboardingStep(onboarding.index + 1);
     return;
   }
-  const details = onboarding.drafts[`${onboarding.role}-2`] || {},
-    context = onboarding.drafts[`${onboarding.role}-3`] || {},
-    last = onboarding.drafts[`${onboarding.role}-6`] || {};
+  completeSignup(onboarding.social ? onboarding.provider : "email");
+}
+function completeSignup(provider) {
+  const role = onboarding.role;
+  const email =
+    provider === "email" ? onboarding.values.email : "jamie.smith@example.com";
   state.profile = {
     ...state.profile,
-    role: onboarding.role,
-    name: details["field-0"] || state.profile.name,
-    email:
-      details[
-        `field-${journeys[onboarding.role].profile[2].findIndex(
-          (f) => f.type === "email"
-        )}`
-      ] || state.profile.email,
-    city: details["field-3"] || state.profile.city,
+    role,
+    email,
+    name:
+      provider === "email" ? onboarding.values.name.trim() : "Jamie Smith",
+    city: "",
+    sport: "",
+    position: "",
   };
-  const sportIndex = journeys[onboarding.role].profile[2].findIndex(
-    (f) => f.label === "Primary sport"
-  );
-  const contextSportIndex = journeys[onboarding.role].context[2].findIndex(
-    (f) => f.label === "Primary sport"
-  );
-  state.profile.sport =
-    details[`field-${sportIndex}`] ||
-    context[`field-${contextSportIndex}`] ||
-    state.profile.sport;
-  state.plan = last.plan || "Community";
-  state.preferences.discoverable = "privacy-0" in last;
-  state.preferences.updates = "privacy-1" in last;
+  state.member = {
+    role,
+    profileDone: false,
+    reviewBaseline: state.reviews.length,
+    questDismissed: false,
+    creditGranted: false,
+  };
+  // The signup name pre-fills the profile's full name (still editable there).
+  state.profileSetup = { index: 0, values: { fullName: state.profile.name } };
   state.verification = "Not submitted";
-  state.session = {
-    mode: "signed-in",
-    provider: state.session?.provider || "demo",
-  };
+  state.session = { mode: "signed-in", provider };
   state.onboarding = null;
   state.authDraft = null;
-  save();
-  onboarding.step = 1;
-  const next = state.returnTo || "home";
+  onboarding = freshOnboarding();
+  // A new account always starts on Home (quest banner, profile setup). Any screen saved
+  // while browsing as a guest is dropped; returning to it only applies to sign-in.
   state.returnTo = null;
   save();
-  go(next, true);
+  go("home", true);
+  toast("You’re in. Welcome to Chinstrap.");
+}
+function captureProfileSetup() {
+  const form = document.getElementById("profile-setup-form");
+  if (!form || !state.profileSetup) return;
+  Object.assign(state.profileSetup.values, readValues(form));
+  save();
+}
+function advanceProfileSetup(skipped = false) {
+  const m = state.member;
+  const setup = state.profileSetup;
+  const form = document.getElementById("profile-setup-form");
+  const flow = profileFlow(m.role);
+  const step = flow[setup.index];
+  if (!skipped && !validateStep(form, step, m.role)) return;
+  captureProfileSetup();
+  if (setup.index < flow.length - 1) {
+    setup.index += 1;
+    save();
+    render();
+    main.querySelector(".onboarding-content h2")?.focus({ preventScroll: true });
+    return;
+  }
+  const values = setup.values;
+  if (step.key === "link") {
+    if (!skipped && values.athlete && !values.linkRequest)
+      values.linkRequest = values.athlete;
+    if (skipped && !values.linkRequest) values.athlete = "";
+  }
+  const summary = profileFrom(m.role, values);
+  state.profile = {
+    ...state.profile,
+    name: summary.name || state.profile.name,
+    city: summary.city || state.profile.city,
+    sport: summary.sport || state.profile.sport,
+  };
+  m.profileDone = true;
+  save();
+  go("home", true);
+  const linked = values.linkRequest
+    ? `Link request sent to ${lookupLabel("athletes", values.linkRequest)}. `
+    : "";
+  toast(
+    questRoles.has(m.role) && !questProgress().reviewDone
+      ? `${linked}Profile complete. One play left: leave a review.`
+      : `${linked}Profile complete.`
+  );
 }
 document.addEventListener("click", (event) => {
   const b = event.target.closest("button");
@@ -2082,44 +2167,44 @@ document.addEventListener("click", (event) => {
     toast("Plan selected.");
     return;
   }
-  if (b.dataset.role) {
-    captureOnboarding();
-    onboarding.role = b.dataset.role;
-    const key = `${onboarding.role}-2`;
-    if (!onboarding.drafts[key])
-      onboarding.drafts[key] =
-        onboarding.role === "organization"
-          ? {
-              "field-0":
-                state.profile.role === "organization"
-                  ? state.profile.name
-                  : "Northstar Academy",
-              "field-3": state.profile.city,
-              "field-4": state.profile.name,
-              "field-5": state.profile.email,
-            }
-          : {
-              "field-0": state.profile.name,
-              "field-2": state.profile.email,
-              "field-3": state.profile.city,
-            };
+  if (b.dataset.obRole) {
+    if (b.disabled) return;
+    onboarding.role = b.dataset.obRole;
     state.onboarding = onboarding;
+    save();
+    refresh();
+    main.querySelector(`[data-ob-role="${b.dataset.obRole}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (b.dataset.obSocial) {
+    socialSignup(b.dataset.obSocial);
+    toast(`Signed up with ${b.dataset.obSocial === "apple" ? "Apple" : "Google"}.`);
+    return;
+  }
+  if (b.dataset.action === "dismiss-quest" && state.member) {
+    state.member.questDismissed = true;
     save();
     refresh();
     return;
   }
+  if (b.dataset.action === "setup-back" && state.profileSetup) {
+    captureProfileSetup();
+    state.profileSetup.index -= 1;
+    save();
+    render();
+    return;
+  }
+  if (b.dataset.action === "setup-skip") {
+    advanceProfileSetup(true);
+    return;
+  }
   if (b.dataset.action === "back") {
-    if (route === "onboarding" && onboarding.step > 1) {
+    if (route === "onboarding" && onboarding.index > 0) {
       captureOnboarding();
-      onboarding.step--;
-      state.onboarding = onboarding;
-      save();
-      render();
+      showOnboardingStep(onboarding.index - 1);
     } else back();
   }
-  if (b.dataset.action === "skip-onboarding") {
-    advanceOnboarding();
-  }
+
   if (b.dataset.action === "read-notifications") {
     state.notificationsRead = true;
     save();
@@ -2136,6 +2221,7 @@ document.addEventListener("click", (event) => {
 document.addEventListener("input", (event) => {
   if (reviewApp.input(event.target)) return;
   if (event.target.closest("#onboarding-form")) captureOnboarding();
+  if (event.target.closest("#profile-setup-form")) captureProfileSetup();
   if (event.target.id === "inbox-search") {
     let count = 0;
     document.querySelectorAll("[data-conversation]").forEach((el) => {
@@ -2175,10 +2261,6 @@ document.addEventListener("change", (event) => {
     document.getElementById("verification-input").innerHTML = verificationInput(
       journeys[state.profile.role].methods[Number(el.value)]
     );
-  if (el.matches("[data-onboarding-method]"))
-    document.getElementById("onboarding-proof").innerHTML = verificationInput(
-      journeys[onboarding.role].methods[Number(el.value)]
-    ).replace(" required", "");
   if (el.id === "post-photo") selectPostPhoto(el);
 });
 document.addEventListener("submit", (event) => {
@@ -2296,6 +2378,24 @@ document.addEventListener("submit", (event) => {
   if (kind === "onboarding") {
     advanceOnboarding();
   }
+  if (kind === "profile-setup") {
+    advanceProfileSetup();
+  }
+});
+window.__feedbackContext = () => ({
+  screen: route || "welcome",
+  title: document.title.replace(" — Chinstrap Mobile", ""),
+  role: state.member?.role || (signedIn() ? state.profile.role : "guest"),
+  step:
+    route === "onboarding"
+      ? currentOnboardingStep().key
+      : route === "profile-setup" && state.member
+      ? profileFlow(state.member.role)[state.profileSetup?.index || 0]?.key
+      : undefined,
+});
+installOnboardingControls({
+  notify: toast,
+  onLink: (id) => toast(`Link request sent to ${lookupLabel("athletes", id)}.`),
 });
 window.addEventListener("popstate", () => render());
 window.addEventListener("hashchange", () => {

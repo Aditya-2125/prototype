@@ -1,0 +1,89 @@
+/* Insight quest banner (Athlete + Parent) — sporty gamification on the app's dark-green hero language. */
+.quest { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 22px; margin: 0 0 18px; padding: 22px 54px 22px 24px; overflow: hidden; border-radius: 20px; background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 2px, transparent 2px 34px), radial-gradient(circle at 92% 10%, rgba(202,244,103,.22), transparent 42%), linear-gradient(135deg, #0f2a1c, #15402b 60%, #1b5536); color: #fff; box-shadow: 0 18px 40px rgba(15, 42, 28, .18); }
+.quest::after { position: absolute; right: 200px; bottom: -70px; width: 180px; height: 180px; border: 2px solid rgba(202,244,103,.14); border-radius: 50%; content: ""; pointer-events: none; }
+.quest__close { position: absolute; z-index: 2; top: 10px; right: 10px; display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.08); color: #cfe3d6; cursor: pointer; }
+.quest__close:hover { background: rgba(255,255,255,.16); }
+.quest__eyebrow { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px; background: rgba(202,244,103,.14); color: #d4f88f; font-size: 10px; font-weight: 900; letter-spacing: .12em; }
+.quest h2 { max-width: 620px; margin: 12px 0 8px; color: #fff; font-size: clamp(22px, 2.2vw, 30px); line-height: 1.12; letter-spacing: -.035em; }
+.quest p { max-width: 640px; margin: 0; color: #c3d7ca; font-size: 13px; line-height: 1.6; }
+.quest p strong { color: #fff; }
+.quest-plays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
+.quest-plays li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: rgba(255,255,255,.06); }
+.quest-plays li.done { border-color: rgba(202,244,103,.35); background: rgba(202,244,103,.1); }
+.quest-play__marker { display: grid; width: 34px; height: 34px; place-items: center; border: 2px solid rgba(202,244,103,.55); border-radius: 10px; color: #d4f88f; font-size: 14px; font-weight: 900; transform: skewX(-8deg); }
+.quest-plays li.done .quest-play__marker { border-color: #caf467; background: #caf467; color: #16301f; }
+.quest-play__copy strong, .quest-play__copy small { display: block; }
+.quest-play__copy strong { color: #fff; font-size: 13px; }
+.quest-play__copy small { margin-top: 2px; color: #9fb9a9; font-size: 11px; }
+.quest-play__go { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: #caf467; color: #16301f; font-size: 12px; font-weight: 850; cursor: pointer; white-space: nowrap; }
+.quest-play__go:hover { background: #d9fb8e; }
+.quest__cta { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; padding: 0 18px; border: 0; border-radius: 12px; background: #caf467; color: #16301f; font-size: 14px; font-weight: 850; cursor: pointer; }
+.quest__reward { position: relative; z-index: 1; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 16px; border: 1px dashed rgba(202,244,103,.4); border-radius: 16px; background: rgba(5, 20, 12, .35); text-align: center; }
+.quest__score { color: #fff; font-size: 44px; font-weight: 900; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.quest__score b { color: #caf467; }
+.quest__score i { margin: 0 3px; color: #6f8f7c; font-style: normal; font-weight: 500; }
+.quest__ticket { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 9px; padding: 9px 14px; background: #f4ffe0; color: #16301f; text-align: left; clip-path: polygon(0 0, 100% 0, 100% 35%, 95% 50%, 100% 65%, 100% 100%, 0 100%, 0 65%, 5% 50%, 0 35%); }
+.quest__ticket > i { grid-row: 1 / 3; color: #2f7a4b; font-size: 18px; }
+.quest__ticket strong { font-size: 15px; font-weight: 900; letter-spacing: .02em; }
+.quest__ticket small { color: #4a6653; font-size: 10px; font-weight: 700; }
+.quest__track { display: block; width: 100%; height: 8px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.12); }
+.quest__track em { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7ee0a1, #caf467); transition: width .4s ease; }
+.quest--unlocked .quest__reward { border-style: solid; border-color: #caf467; box-shadow: 0 0 0 4px rgba(202,244,103,.12); }
+@media (max-width: 900px) {
+  .quest { grid-template-columns: 1fr; }
+  .quest__reward { grid-template-columns: auto 1fr; justify-items: start; text-align: left; }
+  .quest__track { grid-column: 1 / -1; }
+  .quest-plays { grid-template-columns: 1fr; }
+}
+
+/* Mobile variant: reward scoreboard on top, plays stacked. */
+.quest--mobile { grid-template-columns: 1fr; gap: 12px; margin: 0 0 16px; padding: 16px 14px 14px; border-radius: 18px; }
+.quest--mobile::after { display: none; }
+.quest--mobile .quest__main { display: contents; }
+.quest--mobile .quest__eyebrow { order: -2; justify-self: start; font-size: 9px; }
+.quest--mobile .quest__reward { order: -1; grid-template-columns: auto 1fr; justify-items: start; gap: 8px 12px; padding: 12px; text-align: left; }
+.quest--mobile .quest__score { font-size: 34px; }
+.quest--mobile .quest__track { grid-column: 1 / -1; }
+.quest--mobile h2 { margin: 0; padding-right: 8px; font-size: 20px; }
+.quest--mobile p { margin: 0; font-size: 12px; }
+.quest--mobile .quest-plays { grid-template-columns: 1fr; gap: 8px; margin: 0; }
+.quest--mobile .quest__cta { justify-self: start; margin: 0; }
+
+/* Plain profile nudge for roles without an incentive yet (TODO: dedicated incentive). */
+.profile-nudge { display: flex; width: 100%; align-items: center; gap: 14px; margin: 0 0 18px; padding: 14px 16px; border: 1px solid #dce5df; border-radius: 14px; background: #fff; color: #17291f; text-align: left; cursor: pointer; }
+.profile-nudge > i:first-child { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: #eef5f0; color: #2f7a4b; }
+.profile-nudge span { flex: 1; }
+.profile-nudge strong, .profile-nudge small { display: block; }
+.profile-nudge small { margin-top: 3px; color: #6b7a70; font-size: 12px; }
+
+/* In-app profile setup (web panel, inside the app shell). */
+.profile-setup { width: min(100%, 860px); margin: 0 auto; }
+.profile-setup__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.profile-setup__lede { max-width: 560px; margin: 8px 0 0; color: var(--muted, #6b7a70); font-size: 14px; line-height: 1.55; }
+.profile-setup__steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.profile-setup__steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 6px; border: 1px solid #dce5df; border-radius: 999px; background: #fff; color: #52685a; font-size: 12px; font-weight: 750; }
+.profile-setup__steps li span { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: #eef2ef; font-size: 11px; }
+.profile-setup__steps li.current { border-color: #2f8f5b; color: #17291f; }
+.profile-setup__steps li.current span { background: #17291f; color: #caf467; }
+.profile-setup__steps li.complete span { background: #2f8f5b; color: #fff; }
+.profile-setup__card { padding: clamp(20px, 3vw, 32px); }
+.profile-setup__card h2 { margin: 0 0 6px; font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -.035em; }
+.profile-setup__card h2:focus { outline: none; }
+.profile-setup__card > p { margin: 0 0 22px; color: var(--muted, #6b7a70); font-size: 14px; }
+.profile-setup__actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; padding-top: 18px; border-top: 1px solid #e5ebe7; }
+.profile-setup__actions [data-setup-back] { margin-right: auto; }
+.profile-setup__actions [hidden] { display: none; }
+.profile-setup__actions .skip-link { margin: 0; font-size: 13px; cursor: pointer; }
+.ob-social-divider { margin-top: 22px; }
+
+/* Mobile in-app profile setup (tab bar stays visible). */
+.m-setup { padding-bottom: 28px; }
+.m-setup__progress { display: flex; gap: 6px; margin: 4px 0 16px; }
+.m-setup__progress span { flex: 1; height: 5px; border-radius: 99px; background: #e0e8dc; }
+.m-setup__progress span.complete, .m-setup__progress span.current { background: var(--green, #136b46); }
+.m-setup__progress span.current { background: linear-gradient(90deg, var(--green, #136b46), #9fd36b); }
+.m-setup__kicker { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.m-setup .onboarding-content > h2 { margin-bottom: 6px; font-size: 22px; letter-spacing: -.6px; }
+.m-setup__actions { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin-top: 22px; }
+.m-setup__actions .primary:only-child { grid-column: 1 / -1; }
+.m-setup__actions .text-button { grid-column: 1 / -1; }

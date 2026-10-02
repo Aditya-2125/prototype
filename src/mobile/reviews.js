@@ -1,4 +1,11 @@
 /** Review entities, categories and copy mirror the existing web prototype. */
+import {
+  reviewFeed,
+  accessLevel,
+  renderReviewList,
+  renderReviewStory,
+  renderStoryInvite,
+} from "../review-access.js";
 export const reviewEntities = [
   {
     id: "northstar",
@@ -80,48 +87,6 @@ const categories = [
   ["professional", "Coaches, agents & trainers"],
   ["event", "Tournaments & leagues"],
 ];
-const stories = {
-  school: [
-    [
-      "Strong support on and off the field",
-      "Academic expectations were clear, the staff communicated early, and the athlete support team followed through.",
-    ],
-    [
-      "A competitive program with useful structure",
-      "Training and college preparation felt organized. Families would benefit from earlier updates when travel plans change.",
-    ],
-  ],
-  club: [
-    [
-      "Clear development plan and excellent feedback",
-      "The staff explained where my athlete was progressing and where more work was needed. Communication stayed consistent.",
-    ],
-    [
-      "Strong experience; communication can improve",
-      "The experience was challenging in a positive way and the people cared about growth. A few schedule changes arrived late.",
-    ],
-  ],
-  professional: [
-    [
-      "Advice was specific and actionable",
-      "Sessions focused on real development priorities, with honest feedback and a clear plan for what to work on next.",
-    ],
-    [
-      "Professional, responsive, and transparent",
-      "Expectations, pricing, and next steps were explained up front. Follow-up was reliable throughout the season.",
-    ],
-  ],
-  event: [
-    [
-      "Well organized and worth the trip",
-      "Check-in, schedules, and field directions were easy to follow. The competition level matched what was advertised.",
-    ],
-    [
-      "Good exposure with a few timing delays",
-      "The event delivered useful competition and coach visibility. More real-time updates would make schedule changes easier.",
-    ],
-  ],
-};
 export function createReviews(api) {
   const {
     state,
@@ -135,6 +100,7 @@ export function createReviews(api) {
     save,
     toast,
     refresh,
+    signedIn,
   } = api;
   let category = "all",
     query = "",
@@ -206,37 +172,50 @@ export function createReviews(api) {
         : '<div class="empty"><h3>No matching entity found.</h3><p>Try a broader search or another category.</p><button class="secondary" data-review-action="clear">Clear search & filters</button></div>'
     }`;
   }
-  function storyCard(e, index) {
-    const [title, copy] = stories[e.type][index],
-      role = index === 0 ? "Parent" : "Athlete",
-      n = index === 0 ? 5 : 4,
-      id = `${e.id}-${index}`;
-    return `<article class="card review-story"><header><span class="reviewer-avatar">${icon(
-      "user",
-      "regular"
-    )}</span><span><strong>${role}</strong><small>Verified relationship · ${
-      index === 0 ? "Sep 18" : "Aug 29"
-    }</small></span><b>${n}.0 ${icon(
-      "star"
-    )}</b></header><h3>${title}</h3><p>${copy}</p><footer>${badge(
-      "Verified relationship"
-    )}<button data-review-helpful="${id}" aria-pressed="${(
-      state.helpfulReviews || []
-    ).includes(id)}">${icon("thumbs-up", "regular")} ${
-      index === 0
-        ? 18 + Number((state.helpfulReviews || []).includes(id))
-        : Number((state.helpfulReviews || []).includes(id))
-    } helpful</button></footer></article>`;
+  const level = () =>
+    accessLevel({ signedIn: signedIn(), hasReviewed: state.reviews.length > 0 });
+  const accessActions = (e) => ({
+    join: 'data-review-access="join"',
+    signIn: 'data-review-access="signin"',
+    write: `data-go="write-review/${e.id}"`,
+    open: (r) => `data-go="review-story/${r.id}"`,
+  });
+  /** The listing's reviews, filtered, with guest / give-to-get access applied. */
+  function reviewsFor(e, opts) {
+    const feed = reviewFeed(e.id, e.type).filter((r) =>
+      filter === "Parents"
+        ? /Parent/.test(r.role)
+        : filter === "Athletes"
+        ? /Athlete/.test(r.role)
+        : filter === "Critical"
+        ? r.stars <= 3
+        : true
+    );
+    return renderReviewList(e, feed, level(), accessActions(e), opts);
+  }
+  /** A single review. Guests get an invitation to join instead. */
+  function story(id = "") {
+    const [entityId, index] = id.split(":");
+    const e = get(entityId) || {
+      id: entityId,
+      name: "this program",
+      type: "club",
+      count: 0,
+    };
+    const review = reviewFeed(e.id, e.type)[Number(index)] || reviewFeed(e.id, e.type)[0];
+    return `<div class="page">${
+      level() === "guest"
+        ? renderStoryInvite(e, review, accessActions(e))
+        : `${renderReviewStory(e, review)}${button(
+            `More reviews of ${esc(e.name)}`,
+            `reviews/${e.id}`,
+            "secondary full"
+          ).replace('class="secondary full"', 'class="secondary full" style="margin-top:14px"')}`
+    }</div>`;
   }
   function detail(id) {
     const e = get(id);
     if (!e) return directory();
-    const list =
-      filter === "Parents"
-        ? [0]
-        : filter === "Athletes" || filter === "Critical"
-        ? [1]
-        : [0, 1];
     return `<div class="page review-detail-mobile"><span class="eyebrow">${esc(
       e.kind
     )}</span><h2>${esc(e.name)}</h2><p class="subcopy">${esc(
@@ -283,9 +262,7 @@ export function createReviews(api) {
             filter === t
           }">${t}</button>`
       )
-      .join("")}</div>${list
-      .map((i) => storyCard(e, i))
-      .join("")}${state.reviews
+      .join("")}</div>${reviewsFor(e)}${state.reviews
       .filter((r) => r.program === e.id)
       .map(
         (r) =>
@@ -417,6 +394,12 @@ export function createReviews(api) {
     }${button("Write a review", "write-review", "primary full")}</div>`;
   }
   function click(b) {
+    if (b.dataset.reviewAccess) {
+      state.returnTo = decodeURIComponent(location.hash.slice(1));
+      save();
+      go(b.dataset.reviewAccess === "join" ? "signup" : "login");
+      return true;
+    }
     if (b.dataset.reviewCategory) {
       category = b.dataset.reviewCategory;
       document.querySelectorAll("[data-review-category]").forEach((el) => {
@@ -525,18 +508,24 @@ export function createReviews(api) {
         save();
       }
       go("my-reviews");
-      toast("Review saved. Verification is pending.");
+      toast(
+        state.reviews.length === 1
+          ? "Thanks for sharing. Every review on Chinstrap is now unlocked for you."
+          : "Review saved. Verification is pending."
+      );
     }
     return true;
   }
   return {
     screens: {
       reviews: (id) => (id ? detail(id) : directory()),
+      "review-story": story,
       "write-review": write,
       "review-verification": verify,
       "my-reviews": mine,
     },
     click,
+    reviewsFor,
     change,
     input,
     submit,

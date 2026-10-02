@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 const base = process.env.PROTOTYPE_URL || "http://127.0.0.1:8099/";
 const list = await (await fetch("http://127.0.0.1:9333/json/list")).json();
 const target =
@@ -61,6 +62,23 @@ const submit = (selector) =>
     `document.querySelector(${JSON.stringify(selector)}).requestSubmit()`
   );
 const text = () => evaluate('document.querySelector("#app-content").innerText');
+const pick = async (name, term, form = "#profile-setup-form") => {
+  await evaluate(
+    `(()=>{const e=document.querySelector('${form} [name="${name}__label"]');e.focus();e.value=${JSON.stringify(
+      term
+    )};e.dispatchEvent(new Event('input',{bubbles:true}));})()`
+  );
+  const id = await evaluate(
+    `(()=>{const li=document.querySelector('${form} [name="${name}__label"]').closest('[data-ob-search]').querySelector('[role=option]');if(!li)return null;li.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));return li.dataset.id;})()`
+  );
+  assert.ok(id, `No ${name} option for ${term}`);
+};
+const obErrors = () =>
+  evaluate(
+    '[...document.querySelectorAll("form .ob-error")].map(e=>e.textContent).filter(Boolean)'
+  );
+const tabBarVisible = () =>
+  evaluate('!document.getElementById("tab-bar").hidden');
 const storage = () =>
   evaluate('JSON.parse(localStorage.getItem("chinstrap-mobile-v1"))');
 const uploadPhoto = async (name) => {
@@ -82,7 +100,7 @@ const screenshot = async (name) => {
     captureBeyondViewport: false,
   });
   await writeFile(
-    `/tmp/chinstrap-mobile-${name}.png`,
+    `${process.env.SCREENSHOT_DIR || tmpdir()}/chinstrap-mobile-${name}.png`,
     Buffer.from(shot.data, "base64")
   );
 };
@@ -204,7 +222,6 @@ try {
     "welcome",
     "login",
     "signup",
-    "verify-email",
     "forgot-password",
     "reset-code",
     "reset-password",
@@ -577,31 +594,115 @@ try {
   }
   await navigate("settings");
   await click('[data-auth-action="signout"]');
+  // Regression: a member-only screen opened while signed out must not hijack the post-signup landing.
+  await navigate("write-review/northstar");
+  await navigate("welcome");
   await click('[data-go="signup"]');
   assert.equal(await evaluate("location.hash"), "#onboarding");
+  // A) Pre-app signup: role → email → code → password. No persona fields.
+  assert.match(await text(), /STEP 1 OF 4/);
   assert.equal(
-    await evaluate('!!document.querySelector("[data-auth-form=signup]")'),
-    false
+    await evaluate('document.querySelector("[data-ob-role=organization]").disabled'),
+    true
+  );
+  assert.equal(await tabBarVisible(), false);
+  await submit("#onboarding-form");
+  assert.deepEqual(await obErrors(), ["Choose your role to continue."]);
+  await click('[data-ob-role="athlete"]');
+  await submit("#onboarding-form");
+  assert.match(await text(), /Create your account/);
+  assert.deepEqual(
+    await evaluate('[...document.querySelectorAll("#onboarding-form input:not([type=hidden])")].map(e=>e.name)'),
+    ["name", "email"]
   );
   await submit("#onboarding-form");
-  assert.equal(
-    await evaluate('document.querySelector("[name=field-0]").value'),
-    "Jamie Smith"
-  );
-  await fill('[name="field-0"]', "Draft Athlete");
+  assert.ok((await obErrors()).includes("Enter your full name."));
+  await fill('[name="name"]', "Draft Athlete");
+  await fill('[name="email"]', "draft@example.com");
   await call("Page.reload");
   await pause(500);
-  assert.match(await text(), /STEP 2 OF 6/);
+  assert.match(await text(), /STEP 2 OF 4/);
   assert.equal(
-    await evaluate('document.querySelector("[name=field-0]").value'),
+    await evaluate('document.querySelector("[name=email]").value'),
+    "draft@example.com"
+  );
+  assert.equal(
+    await evaluate('document.querySelector("[name=name]").value'),
     "Draft Athlete"
   );
-  // Even unfilled optional setup fields must not block the web-style walkthrough.
-  await fill('[name="field-2"]', "anything");
-  for (let step = 2; step <= 6; step++) await submit("#onboarding-form");
+  await submit("#onboarding-form");
+  assert.match(await text(), /Verify your email/);
+  await fill('[name="code"]', "000111");
+  await submit("#onboarding-form");
+  assert.match(await text(), /Create a password/);
+  assert.deepEqual(
+    await evaluate('[...document.querySelectorAll("#onboarding-form input:not([type=hidden])")].map(e=>e.name)'),
+    ["password", "confirmPassword"]
+  );
+  await fill('[name="password"]', "draftpass");
+  await fill('[name="confirmPassword"]', "draftpass");
+  await submit("#onboarding-form");
+  assert.ok(
+    (await obErrors()).includes(
+      "Password needs one uppercase letter, one special character."
+    )
+  );
+  await fill('[name="password"]', "DraftPass!42");
+  await fill('[name="confirmPassword"]', "DraftPass!43");
+  await submit("#onboarding-form");
+  assert.ok((await obErrors()).includes("Passwords don’t match."));
+  await fill('[name="confirmPassword"]', "DraftPass!42");
+  await submit("#onboarding-form");
   assert.equal(await evaluate("location.hash"), "#home");
   assert.equal((await storage()).session.mode, "signed-in");
+  assert.equal(JSON.stringify(await storage()).includes("DraftPass!42"), false);
   assert.equal((await storage()).profile.name, "Draft Athlete");
+  assert.match(await evaluate('document.getElementById("app-header").innerText'), /Draft Athlete/);
+  // C) Quest banner on Home for athletes.
+  assert.match(await text(), /ROOKIE QUEST/);
+  assert.match(await text(), /unlock a free Insight Athlete credit/);
+  await screenshot("quest-new");
+  // B) Profile completion is an in-app screen with the tab bar visible.
+  await click('.quest [data-go="profile-setup"]');
+  assert.equal(await evaluate("location.hash"), "#profile-setup");
+  assert.equal(await tabBarVisible(), true);
+  assert.equal(
+    await evaluate('document.querySelector("#profile-setup-form [name=fullName]").value'),
+    "Draft Athlete",
+    "Signup name pre-fills the profile"
+  );
+  await fill('#profile-setup-form [name="dob"]', "2015-01-01");
+  await submit("#profile-setup-form");
+  assert.ok(
+    (await obErrors()).includes(
+      "You must be at least 13 to create an athlete account."
+    )
+  );
+  assert.ok((await obErrors()).includes("Search and select a location."));
+  await fill('#profile-setup-form [name="dob"]', "2008-01-01");
+  await pick("location", "Chicago");
+  await screenshot("setup-in-app");
+  await submit("#profile-setup-form");
+  await fill('#profile-setup-form [name="sport"]', "Soccer");
+  await submit("#profile-setup-form");
+  await pick("organization", "Northstar");
+  await pick("team", "U17");
+  await submit("#profile-setup-form");
+  assert.equal(await evaluate("location.hash"), "#home");
+  assert.equal((await storage()).profile.name, "Draft Athlete");
+  assert.equal((await storage()).profile.city, "Chicago, IL");
+  assert.equal((await storage()).member.profileDone, true);
+  const creditsBefore = (await storage()).credits;
+  // Leaving a review completes the quest and grants the credit.
+  await storage().then(() => evaluate(`(()=>{const s=JSON.parse(localStorage.getItem("chinstrap-mobile-v1"));s.reviews.unshift({entity:"northstar",program:"northstar",rating:5,title:"Great",text:"Great program",status:"pending",method:"0"});localStorage.setItem("chinstrap-mobile-v1",JSON.stringify(s));})()`));
+  await call("Page.reload");
+  await pause(600);
+  await navigate("home");
+  assert.match(await text(), /credit is live/);
+  assert.equal((await storage()).credits, creditsBefore + 1);
+  await screenshot("quest-unlocked");
+  await click('[data-action="dismiss-quest"]');
+  assert.doesNotMatch(await text(), /ROOKIE QUEST/);
   await navigate("forgot-password");
   await fill("#auth-email", "new@example.com");
   await submit('[data-auth-form="forgot"]');
@@ -645,42 +746,142 @@ try {
   console.log(
     "PASS visible Home shortcuts, central Insight, message/settings placement, auth validation, password visibility, prefilled and permissive login, direct signup, recovery, draft resume, sign-out, one-tap providers, inbox search"
   );
-  for (const role of ["athlete", "parent", "coach", "agent", "organization"]) {
+  const setups = {
+    parent: async () => {
+      assert.match(await text(), /FAMILY GAME PLAN/);
+      await click('.quest [data-go="profile-setup"]');
+      await fill('#profile-setup-form [name="relationship"]', "Parent");
+      await pick("location", "Evanston");
+      await submit("#profile-setup-form");
+      assert.match(await text(), /Link your athlete/);
+      await pick("athlete", "Mia");
+      await click("#profile-setup-form [data-ob-link]");
+      assert.match(await text(), /Mia Chen will be notified/);
+      await click('[data-action="setup-skip"]');
+    },
+    coach: async () => {
+      assert.doesNotMatch(await text(), /QUEST|GAME PLAN/);
+      await click('.profile-nudge');
+      assert.equal(await tabBarVisible(), true);
+      await fill('#profile-setup-form [name="fullName"]', "Casey Coach");
+      await pick("location", "Chicago");
+      await fill('#profile-setup-form [name="orgType"]', "Club / academy");
+      await submit("#profile-setup-form");
+      await pick("organization", "Lakeside");
+      await pick("team", "U16");
+      await submit("#profile-setup-form");
+      assert.match(await text(), /Verify your affiliation/);
+      await submit("#profile-setup-form");
+      assert.ok((await obErrors()).includes("Upload 2–3 documents."));
+      await click('[data-action="setup-skip"]');
+    },
+    agent: async () => {
+      assert.doesNotMatch(await text(), /QUEST|GAME PLAN/);
+      await click('.profile-nudge');
+      await fill('#profile-setup-form [name="fullName"]', "Ari Agent");
+      await pick("location", "Chicago");
+      await fill('#profile-setup-form [name="orgType"]', "School");
+      await submit("#profile-setup-form");
+      await pick("organization", "Lincoln");
+      await submit("#profile-setup-form");
+      assert.match(await text(), /Verify your business/);
+      await evaluate(
+        `(()=>{const e=document.querySelector('[name=businessMethod][value="Business email"]');e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}));})()`
+      );
+      await fill('#profile-setup-form [name="businessEmail"]', "agent@apex.com");
+      await submit("#profile-setup-form");
+    },
+  };
+  for (const [role, setup] of Object.entries(setups)) {
     await navigate("settings");
-    await click('[data-go="onboarding"]');
-    await click(`[data-role="${role}"]`);
+    await click('[data-auth-action="signout"]');
+    await navigate("signup");
+    await pause(100);
+    await click(`[data-ob-role="${role}"]`);
     await submit("#onboarding-form");
-    assert.match(await text(), /STEP 2 OF 6/);
-    await evaluate(
-      `document.querySelectorAll('#onboarding-form input').forEach(e=>{if(e.type==='text')e.value='Test ${role}';if(e.type==='email')e.value='demo@example.com';if(e.type==='url')e.value='https://example.com';if(e.type==='date')e.value='2008-01-01';});`
-    );
-    await submit("#onboarding-form");
-    assert.match(await text(), /STEP 3 OF 6/);
-    await click('[data-action="back"]');
-    assert.equal(
-      await evaluate('document.querySelector("[name=field-0]").value'),
-      `Test ${role}`
-    );
-    await submit("#onboarding-form");
-    await submit("#onboarding-form");
-    assert.match(await text(), /STEP 4 OF 6/);
-    await click('[data-action="skip-onboarding"]');
-    assert.match(await text(), /STEP 5 OF 6/);
-    await click('[data-onboarding-method][value="2"]');
-    assert.equal(
-      await evaluate('document.querySelector("#onboarding-proof input").type'),
-      "file"
-    );
-    await click('[data-action="skip-onboarding"]');
-    assert.match(await text(), /STEP 6 OF 6/);
-    await submit("#onboarding-form");
+    await click('[data-ob-social="google"]');
+    assert.equal(await evaluate("location.hash"), "#home");
+    await setup();
     assert.equal(await evaluate("location.hash"), "#home");
     assert.equal((await storage()).profile.role, role);
-    assert.equal((await storage()).profile.email, "demo@example.com");
-    console.log(
-      `PASS ${role}: six-step onboarding, back, drafts, role-specific evidence, skip, completion`
+    assert.equal((await storage()).member.profileDone, true);
+    console.log(`PASS ${role}: signup → app, in-app profile setup${role === "parent" ? " + quest" : " (no quest)"}`);
+  }
+  // Review access: guest (2 + join), member without a review (5 + write to unlock), reviewer (all).
+  await navigate("settings");
+  await click('[data-auth-action="signout"]');
+  await evaluate('(()=>{const s=JSON.parse(localStorage.getItem("chinstrap-mobile-v1"));s.reviews=[];localStorage.setItem("chinstrap-mobile-v1",JSON.stringify(s));})()');
+  await call("Page.reload");
+  await pause(600);
+  await navigate("welcome");
+  await click('[data-auth-action="guest"]');
+  // Guest previews on Home / Explore / Community.
+  for (const [route, page] of [["home", "home"], ["discover", "explore"], ["community", "community"]]) {
+    await navigate(route);
+    await pause(100);
+    assert.equal(
+      await evaluate(`!!document.querySelector('#app-content [data-guest-invite="${page}"]')`),
+      true,
+      `${page} invite for guests`
+    );
+    assert.ok(
+      await evaluate('document.querySelectorAll("#app-content .ra-ghosts > *").length') > 0,
+      "Remaining content stays visible, blurred"
     );
   }
+  await navigate("discover");
+  await pause(100);
+  assert.equal(
+    await evaluate('[...document.querySelectorAll("#discover-results .program-card")].filter(e => !e.closest(".ra-ghosts")).length'),
+    2
+  );
+  await navigate("community");
+  await pause(100);
+  assert.equal(
+    await evaluate('[...document.querySelectorAll("#app-content .post")].filter(e => !e.closest(".ra-ghosts")).length'),
+    1
+  );
+  await navigate("reviews/northstar");
+  const visibleReviews = () =>
+    evaluate('document.querySelectorAll("#app-content .ra-list .ra-review").length');
+  assert.equal(await visibleReviews(), 2);
+  assert.equal(
+    await evaluate('document.querySelectorAll("#app-content .ra-ghosts .ra-review").length'),
+    2
+  );
+  assert.match(await text(), /See what 140 other families are saying/);
+  assert.doesNotMatch(await text(), /blocked|denied|restricted/i);
+  await click('#app-content .ra-list [data-go^="review-story/"]');
+  assert.match(await evaluate("location.hash"), /^#review-story\//);
+  assert.match(await text(), /THIS REVIEW IS WAITING FOR YOU/);
+  await navigate("program/northstar");
+  assert.equal(await visibleReviews(), 1);
+  assert.match(await text(), /141 more families have reviewed Northstar Academy/);
+  await navigate("reviews/northstar");
+  await click('#app-content [data-review-access="signin"]');
+  assert.equal(await evaluate("location.hash"), "#login");
+  await submit('[data-auth-form="login"]');
+  assert.equal(await evaluate("location.hash"), "#reviews/northstar", "Back to the listing after sign-in");
+  assert.equal(await visibleReviews(), 5);
+  assert.match(await text(), /137 more reviews\. Write one to unlock them\./);
+  for (const route of ["home", "discover", "community"]) {
+    await navigate(route);
+    await pause(100);
+    assert.equal(await evaluate('document.querySelectorAll("#app-content [data-guest-invite]").length'), 0, `Members see all of ${route}`);
+  }
+  await navigate("reviews/northstar");
+  await click('#app-content .ra-invite [data-go^="write-review/"]');
+  assert.equal(await evaluate("location.hash"), "#write-review/northstar");
+  await evaluate('(()=>{const s=JSON.parse(localStorage.getItem("chinstrap-mobile-v1"));s.reviews.unshift({entity:"northstar",program:"northstar",rating:5,title:"Great",text:"Great program",status:"pending",method:"0"});localStorage.setItem("chinstrap-mobile-v1",JSON.stringify(s));})()');
+  await call("Page.reload");
+  await pause(600);
+  await navigate("reviews/northstar");
+  assert.equal(await evaluate('!!document.querySelector("#app-content .ra-locked")'), false);
+  assert.equal(await visibleReviews(), 8);
+  await click('#app-content .ra-list [data-go^="review-story/"]');
+  assert.match(await text(), /Verified relationship/);
+  console.log("PASS review access: guest Home/Explore/Community previews, 2 reviews + join + story invite, member 5 + give-to-get, unlock after writing");
+
   await navigate("home");
   await click('[data-go="discover"]');
   await click('[data-go="program/northstar"]');
