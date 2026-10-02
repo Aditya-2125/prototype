@@ -2,6 +2,7 @@ node_modules/
 dist/
 .firebase/
 coverage/
+/audit-*/
 .DS_Store
 *.log
 .env
