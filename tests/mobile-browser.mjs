@@ -137,7 +137,7 @@ try {
   for (const protectedRoute of [
     "insight",
     "insight-matches",
-    "college/northstar-college",
+    "college/case-western",
     "saved",
     "compare",
     "community/messages",
@@ -236,7 +236,7 @@ try {
     "insight-metrics",
     "insight-run",
     "insight-history",
-    "college/northstar-college",
+    "college/case-western",
     "profile/posts",
     "profile/network",
     "connections",
@@ -513,14 +513,14 @@ try {
   await submit('[data-insight-form="run"]');
   await pause(1000);
   assert.equal((await storage()).credits, 11);
-  assert.match(await text(), /Your strongest match/);
+  assert.match(await text(), /Top college matches/);
   assert.equal((await storage()).insightHistory.length, 1);
   await navigate("insight-history");
   assert.match(await text(), /College fit & recruiting/);
-  await navigate("college/northstar-college");
-  await click('[data-college-save="northstar-college"]');
+  await navigate("college/case-western");
+  await click('[data-college-save="case-western"]');
   await navigate("saved");
-  assert.match(await text(), /Northstar College/);
+  assert.match(await text(), /Case Western Reserve University/);
   await call("Page.reload");
   await pause(600);
   await navigate("profile");

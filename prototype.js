@@ -1,4 +1,5 @@
 import { reviewFeed, accessLevel, renderReviewList, renderReviewStory, renderStoryInvite, renderGuestInvite, GUEST_PREVIEW } from "./src/review-access.js";
+import { renderInsightWeb } from "./src/insight-web.js";
 import { personas, signupFlow, profileFlow, renderStep, readValues, validateStep, syncConditional, installOnboardingControls, lookupLabel, profileFrom, questRoles, renderQuestBanner } from "./src/onboarding.js";
 
 const state = {
@@ -243,8 +244,21 @@ function showPanel(name, updateHash = true) {
   if (name === "profile-setup") renderProfileSetup();
   if (name === "dashboard") renderHomeQuest();
   if (name === "reviews") renderReviews();
+  if (name === "insight") renderInsight();
   window.scrollTo({ top: 0, behavior: "instant" });
   if (updateHash) history.pushState(null, "", `#${name}`);
+}
+
+function renderInsight() {
+  const badge = document.querySelector('.sidebar-nav [data-panel="insight"] b');
+  renderInsightWeb(document.getElementById("insight-web-root"), {
+    name: state.member?.profile?.fullName || state.member?.name || "Jamie Smith",
+    credits: Number(badge?.textContent) || 0,
+    onCredits: (n) => {
+      if (badge) badge.textContent = String(n);
+    },
+    toast: showToast,
+  });
 }
 
 /* ---------- A) Pre-app signup: role → email → code → password → app ---------- */
