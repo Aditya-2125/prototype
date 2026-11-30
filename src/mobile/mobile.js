@@ -1900,6 +1900,7 @@ function render(resetScroll = true) {
         "primary"
       )}${button("Create account", "signup", "text-button")}</div>`;
     });
+  reviewApp.afterRender?.(screen, id);
   if (screen === "discover") filterResults();
   if (screen === "onboarding") {
     const form = document.getElementById("onboarding-form");

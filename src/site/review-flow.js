@@ -12,12 +12,13 @@ import "./site-onboarding.css";
 import { sports } from "../onboarding.js";
 import { renderPublic } from "./public.js";
 import { getSession, setSession } from "./store.js";
-import { QUESTIONS, ANCHORS, REASONS, RELATIONSHIPS, RELATIONSHIP_WEIGHT, DURATIONS, SEASONS, FACTS, TARGETS, promptFor, SPORT_REQUIRED, isIndividual, INDIVIDUAL_QUESTION, INDIVIDUAL_REASONS, INDIVIDUAL_FACTS } from "./review-data.js";
+import * as E from "../review-engine.js";
+import { DURATIONS, SEASONS, TARGETS, promptFor } from "../review-data.js";
 import { getOrg } from "./org-store.js";
 import { esc, icons, primaryButton, outlineButton, toast, sleep, asset } from "./ui.js";
 
 const KEY = "chinstrap-site-reviews-v1";
-const STEPS = ["Your connection", "Rate", "Tell us why", "Review & submit"];
+const STEPS = E.STEPS;
 const STAR = "#F7931E";
 
 export function savedReviews() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
@@ -30,13 +31,10 @@ export async function renderReviewFlow(root, ctx) {
   }
   const pre = TARGETS.find((t) => t.id === ctx.query.get("target"));
   const profileSport = s.profileValues?.sport || "";
-  /** Sport programs this target runs: the verified owner's list wins, then our directory. */
-  const programsOf = (t) => (!t ? [] : t.sport ? [t.sport] : (getOrg(t.id)?.profile?.sports?.length ? getOrg(t.id).profile.sports : t.sports || []));
-  /** Start with the coach's sport, the only program, or the reviewer's own sport if offered. */
-  const defaultSport = (t) => { const p = programsOf(t); return t?.sport || (p.length === 1 ? p[0] : p.includes(profileSport) ? profileSport : ""); };
+  const ownerSports = (t) => (t ? getOrg(t.id)?.profile?.sports : null);
   const st = {
     step: pre ? 0 : -1, q: "", target: pre || null,
-    relationship: "", season: "", duration: "", sport: defaultSport(pre), otherSport: false,
+    relationship: "", season: "", duration: "", sport: E.defaultSport(pre, profileSport, ownerSports(pre)), otherSport: false,
     ratings: {}, notSure: {}, reasons: {}, facts: {}, text: "",
     showName: false, honest: false,
     errors: {}, nudge: null, nudgeOk: {}, rateStarted: 0, loading: false, done: null,
@@ -46,41 +44,21 @@ export async function renderReviewFlow(root, ctx) {
   });
   const host = root.querySelector("[data-review]");
 
-  // ---------------------------------------------------------------- derived
-  const kind = () => st.target?.kind || "school";
-  const indiv = () => isIndividual(st.sport);
-  // Same keys and meaning for every sport; only individual-sport wording differs.
-  const qs = () => (QUESTIONS[kind()] || QUESTIONS.school).map(([k, l]) => [k, indiv() && INDIVIDUAL_QUESTION[k] ? INDIVIDUAL_QUESTION[k] : l]);
-  const reasonsFor = (k) => (indiv() && INDIVIDUAL_REASONS[k]) || REASONS[k] || [[], []];
-  const rels = () => RELATIONSHIPS[kind()] || RELATIONSHIPS.default;
-  const facts = () => (FACTS[kind()] || FACTS.default).map(([k, l, o]) => (indiv() && INDIVIDUAL_FACTS[k] ? [k, ...INDIVIDUAL_FACTS[k]] : [k, l, o]));
-  const programs = () => programsOf(st.target);
-  const sportRequired = () => SPORT_REQUIRED.has(kind());
-  const answered = () => qs().filter(([k]) => st.ratings[k] > 0);
-  const overall = () => { const a = answered().map(([k]) => st.ratings[k]); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; };
-  const anchor = (k, v) => (ANCHORS[k] || ANCHORS.default)[v - 1];
-  /** The two questions we ask "why" about: highest and lowest answered score. */
-  const focus = () => {
-    const a = answered().map(([k, l]) => ({ k, l, v: st.ratings[k] }));
-    if (!a.length) return [];
-    const hi = a.reduce((m, x) => (x.v > m.v ? x : m), a[0]);
-    const lo = a.reduce((m, x) => (x.v < m.v ? x : m), a[a.length - 1]);
-    return hi.k === lo.k ? [hi] : [hi, lo];
-  };
-  const reasonCount = () => Object.values(st.reasons).reduce((n, arr) => n + arr.length, 0);
-  const factCount = () => Object.keys(st.facts).length;
-  const strength = () => {
-    const parts = [
-      ["Told us your connection and season", !!(st.relationship && st.season && st.duration), 20],
-      ["Answered every question", answered().length + Object.keys(st.notSure).filter((k) => st.notSure[k]).length === qs().length && answered().length >= 4, 20],
-      ["Picked reasons for your scores", reasonCount() >= 2, 20],
-      [indiv() ? "Added facts (event entries, cost, hours…)" : "Added facts (playing time, cost, hours…)", factCount() >= 2, 15],
-      ["Wrote a specific example", st.text.trim().length >= 80, 25],
-    ];
-    const score = parts.reduce((n, [, ok, w]) => n + (ok ? w : 0), 0);
-    return { score, parts, label: score >= 80 ? "Insightful" : score >= 50 ? "Helpful" : "Basic" };
-  };
-  const weight = () => RELATIONSHIP_WEIGHT[st.relationship] ?? 1;
+  // ---------------------------------------------------------------- derived (shared engine)
+  const kind = () => E.kindOf(st);
+  const indiv = () => E.individual(st);
+  const qs = () => E.questions(st);
+  const rels = () => E.relationships(st);
+  const facts = () => E.facts(st);
+  const programs = () => E.programsOf(st.target, ownerSports(st.target));
+  const sportRequired = () => E.sportRequired(st);
+  const answered = () => E.answered(st);
+  const overall = () => E.overall(st);
+  const anchor = E.anchor;
+  const focus = () => E.focus(st);
+  const reasonCount = () => E.reasonCount(st);
+  const strength = () => E.strength(st);
+  const weight = () => E.weight(st);
 
   // ---------------------------------------------------------------- pieces
   const chip = (label, on, attrs) => `<button type="button" ${attrs} aria-pressed="${on}" class="rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? "border-[#10B772] bg-green-50 text-[#0F1217]" : "border-zinc-300 bg-white text-zinc-600 hover:border-zinc-400"}">${on ? "✓ " : ""}${esc(label)}</button>`;
@@ -121,8 +99,7 @@ export async function renderReviewFlow(root, ctx) {
   const viewWhy = () => {
     const f = focus();
     const block = ({ k, l, v }) => {
-      const [pos, neg] = reasonsFor(k);
-      const list = v >= 4 ? pos : v <= 2 ? neg : [...pos.slice(0, 3), ...neg.slice(0, 3)];
+      const list = E.reasonChips(st, { k, v });
       const picked = st.reasons[k] || [];
       return `<div class="flex flex-col gap-2"><span class="text-sm font-bold">You gave “${esc(l)}” ${v} star${v > 1 ? "s" : ""}. What made it ${v >= 4 ? "great" : v <= 2 ? "poor" : "a " + v}?</span><div class="flex flex-wrap gap-2">${list.map((r) => chip(r, picked.includes(r), `data-reason="${k}|${esc(r)}"`)).join("")}</div></div>`;
     };
@@ -177,7 +154,7 @@ export async function renderReviewFlow(root, ctx) {
     on("data-rel", (v) => { st.relationship = v; delete st.errors.relationship; rerender(); });
     on("data-season", (v) => { st.season = v; delete st.errors.season; rerender(); });
     on("data-duration", (v) => { st.duration = v; delete st.errors.duration; rerender(); });
-    const setSport = (v) => { if (v !== st.sport) { st.reasons = {}; st.facts = {}; } st.sport = v; delete st.errors.sport; rerender(); };
+    const setSport = (v) => { E.setSport(st, v); delete st.errors.sport; rerender(); };
     on("data-sport", (v) => { st.otherSport = false; setSport(st.sport === v && !sportRequired() ? "" : v); });
     on("data-other-sport", () => { st.otherSport = true; st.sport = ""; rerender(); });
     host.querySelector("[name=sport]")?.addEventListener("change", (e) => setSport(e.target.value));
@@ -197,42 +174,16 @@ export async function renderReviewFlow(root, ctx) {
     host.querySelector("form").onsubmit = (e) => { e.preventDefault(); next(); };
   };
 
-  const pick = (id) => { st.target = TARGETS.find((t) => t.id === id); st.sport = defaultSport(st.target); st.otherSport = false; st.ratings = {}; st.notSure = {}; st.reasons = {}; st.facts = {}; st.relationship = ""; st.step = 0; draw(); window.scrollTo(0, 0); };
-
-  /** Soft quality checks on the ratings step. Returns a nudge or null. */
-  const qualityNudge = () => {
-    const vals = answered().map(([k]) => st.ratings[k]);
-    const rec = st.ratings.recommend;
-    const others = answered().filter(([k]) => k !== "recommend").map(([k]) => st.ratings[k]);
-    const avgOthers = others.length ? others.reduce((a, b) => a + b, 0) / others.length : 0;
-    if (!st.nudgeOk.rush && Date.now() - st.rateStarted < 8000) return { id: "rush", text: "That was quick! Take a second to check each rating matches what you actually experienced.", ok: "Looks right", fix: "Let me check" };
-    if (!st.nudgeOk.same && vals.length >= 5 && new Set(vals).size === 1) return { id: "same", text: `You gave every question ${vals[0]} star${vals[0] > 1 ? "s" : ""}. If that's accurate, great. Reviews with some variation tend to help families more.`, ok: "Yes, that's accurate", fix: "Let me adjust" };
-    if (!st.nudgeOk.mixed && rec && others.length >= 3 && ((rec >= 4 && avgOthers <= 2) || (rec <= 2 && avgOthers >= 4))) return { id: "mixed", text: rec >= 4 ? "You'd recommend them, but rated the rest low. Is that right?" : "You rated them well, but wouldn't recommend them. Is that right? You can explain why on the next step.", ok: "Yes, that's right", fix: "Let me adjust" };
-    return null;
-  };
+  const pick = (id) => { st.target = TARGETS.find((t) => t.id === id); st.sport = E.defaultSport(st.target, profileSport, ownerSports(st.target)); st.otherSport = false; st.ratings = {}; st.notSure = {}; st.reasons = {}; st.facts = {}; st.relationship = ""; st.step = 0; draw(); window.scrollTo(0, 0); };
 
   async function next() {
-    const e = {};
-    if (st.step === 0) {
-      if (sportRequired() && !st.sport) e.sport = "Choose which sport program you're reviewing.";
-      if (!st.relationship) e.relationship = "Choose how you know them.";
-      if (!st.season) e.season = "Choose a season.";
-      if (!st.duration) e.duration = "Choose how long.";
-    }
-    if (st.step === 1) {
-      const unanswered = qs().filter(([k]) => !st.ratings[k] && !st.notSure[k]).length;
-      if (unanswered) e.ratings = `Rate or mark “Not sure” for ${unanswered} more question${unanswered > 1 ? "s" : ""}.`;
-      else if (answered().length < 3) e.ratings = "Rate at least 3 questions so your review can be scored.";
-      if (!Object.keys(e).length) { const n = qualityNudge(); if (n) { st.nudge = n; return rerender(); } }
-    }
-    if (st.step === 2 && reasonCount() < 1) e.reasons = "Pick at least one reason for your scores.";
-    if (st.step === 3 && !st.honest) e.honest = "Please confirm that your review is honest.";
+    const e = E.stepErrors(st, st.step);
+    if (st.step === 1 && !Object.keys(e).length) { const n = E.qualityNudge(st); if (n) { st.nudge = n; return rerender(); } }
     st.errors = e;
     if (Object.keys(e).length) { rerender(); host.querySelector(".text-red-500")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (st.step < STEPS.length - 1) { st.step += 1; draw(); window.scrollTo(0, 0); return; }
     st.loading = true; draw(); await sleep(700);
-    const m = strength();
-    const review = { id: `rv_${Date.now().toString(36)}`, at: new Date().toISOString(), targetId: st.target.id, targetName: st.target.name, kind: kind(), relationship: st.relationship, season: st.season, duration: st.duration, sport: st.sport, sportType: st.sport ? (indiv() ? "individual" : "team") : "", program: st.sport ? `${st.target.id}:${st.sport}` : st.target.id, ratings: st.ratings, notSure: Object.keys(st.notSure).filter((k) => st.notSure[k]), overall: +overall().toFixed(2), reasons: st.reasons, facts: st.facts, text: st.text.trim(), showName: st.showName, strength: m.label, strengthScore: m.score, weight: weight(), secondsOnRatings: Math.round((Date.now() - st.rateStarted) / 1000), nudgesConfirmed: Object.keys(st.nudgeOk) };
+    const review = E.buildReview(st);
     try { localStorage.setItem(KEY, JSON.stringify([review, ...savedReviews()])); } catch {}
     setSession({ reviewDone: true });
     st.loading = false; st.done = review; draw(); window.scrollTo(0, 0);

@@ -6,6 +6,9 @@ import {
   renderReviewStory,
   renderStoryInvite,
 } from "../review-access.js";
+import { mountReviewFlow } from "../review-ui.js";
+import { APP_TARGETS } from "../review-data.js";
+import { sports as allSports } from "../onboarding.js";
 export const reviewEntities = [
   {
     id: "northstar",
@@ -278,69 +281,38 @@ export function createReviews(api) {
   function draft() {
     return state.reviewDrafts?.[writerTarget || "new"] || {};
   }
+  /* Write a review: the shared multi-step flow (review-ui.js + review-engine.js). */
+  let flow = null;
   function write(id) {
     writerTarget = get(id) ? id : "";
-    const e = get(writerTarget),
-      d = draft();
-    rating = d.rating || rating;
-    return `<div class="page review-write"><h2>Write a verified review.</h2><p class="subcopy">Your identity stays private; your relationship label may be shown.</p><form class="form" data-review-form="write"><label>What are you reviewing?<select name="entity" data-review-entity required><option value="">Choose a school, team, person, or event</option>${categories
-      .slice(1)
-      .map(
-        ([type, label]) =>
-          `<optgroup label="${label}">${reviewEntities
-            .filter((e) => e.type === type)
-            .map(
-              (e) =>
-                `<option value="${e.id}" ${
-                  e.id === writerTarget ? "selected" : ""
-                }>${e.name}</option>`
-            )
-            .join("")}</optgroup>`
-      )
-      .join(
-        ""
-      )}</select></label><p class="note"><strong>Eligibility check:</strong> We verify your relationship with ${esc(
-      e?.name || "the selected entity"
-    )} before publication.</p><div><label>Overall experience</label><div class="rating-picker" role="group" aria-label="Rating">${[
-      1, 2, 3, 4, 5,
-    ]
-      .map(
-        (n) =>
-          `<button type="button" data-review-rating="${n}" class="${
-            n <= rating ? "selected" : ""
-          }" aria-label="${n} ${n === 1 ? "star" : "stars"}" aria-pressed="${
-            rating === n
-          }">${icon("star")}</button>`
-      )
-      .join(
-        ""
-      )}</div></div><label>Relationship<select name="relationship">${relationships(
-      e
-    )
-      .map(
-        (label) =>
-          `<option ${
-            d.relationship === label ? "selected" : ""
-          }>${label}</option>`
-      )
-      .join("")}</select></label><label>Season<select name="season">${[
-      "2025–26",
-      "2024–25",
-    ]
-      .map((t) => `<option ${d.season === t ? "selected" : ""}>${t}</option>`)
-      .join(
-        ""
-      )}</select></label><label>Review title<input name="title" value="${esc(
-      d.title || ""
-    )}" placeholder="Summarize your experience" required maxlength="100" /></label><label>What should another family know?<textarea name="text" minlength="20" maxlength="2000" placeholder="Share specific details about coaching, communication, culture, cost, or development." required>${esc(
-      d.text || ""
-    )}</textarea></label><div class="review-write-actions"><button class="secondary" type="button" data-review-action="save-draft">Save draft</button><button class="primary" type="submit">Continue to verification ${icon(
-      "arrow-right"
-    )}</button></div><p class="review-method-note">Your review stays private until your relationship has been verified.</p></form></div>`;
+    return `<div class="page review-write"><div data-review-flow></div></div>`;
+  }
+  function afterRender(screen) {
+    flow?.destroy();
+    flow = null;
+    if (screen !== "write-review") return;
+    const host = document.querySelector("[data-review-flow]");
+    if (!host) return;
+    flow = mountReviewFlow(host, {
+      targets: APP_TARGETS,
+      targetId: writerTarget,
+      profileSport: state.profileSetup?.values?.sport || "",
+      allSports,
+      authorName: state.profile?.name || "",
+      variant: "mobile",
+      scroller: document.getElementById("app-content"),
+      onCancel: () => go(writerTarget ? `reviews/${writerTarget}` : "reviews"),
+      onSubmit: (review) => {
+        // Hand the structured review to the existing relationship-verification step.
+        state.pendingReview = { ...review, program: review.targetId, entity: review.targetId, relationship: review.relationshipLabel };
+        save();
+        go("review-verification");
+      },
+    });
   }
   function capture() {
     const form = document.querySelector('[data-review-form="write"]');
-    if (!form) return;
+    if (!form) return; // the shared writer keeps its own state
     const d = Object.fromEntries(new FormData(form));
     state.reviewDrafts ||= {};
     state.reviewDrafts[writerTarget || "new"] = { ...d, rating };
@@ -352,11 +324,9 @@ export function createReviews(api) {
     if (!d || !e) return write();
     return `<div class="page"><span class="eyebrow">BEFORE PUBLICATION</span><h2>Verify your relationship.</h2><p class="subcopy">Your review of ${
       e.name
-    } has been saved. Choose how you would support your ${esc(
-      d.relationship.toLowerCase()
-    )} relationship.</p><div class="card"><h3>${esc(d.title)}</h3><p>${esc(
-      d.text
-    )}</p>${badge(
+    } has been saved. Choose how you'd confirm your connection: “${esc(
+      d.relationship || ""
+    )}”.</p><div class="card"><h3>${esc(d.title)}</h3>${d.text ? `<p>${esc(d.text)}</p>` : ""}${badge(
       "Draft saved · not published",
       "clock"
     )}</div><form class="form" data-review-form="verify"><label>Evidence method<select name="method"><option>Organization email</option><option>Official roster or public listing</option><option>Private participation document</option></select></label><p class="note">Your evidence is used to confirm your relationship. It will not appear publicly with your review.</p><button class="primary">Save verification request</button></form>${button(
@@ -503,7 +473,7 @@ export function createReviews(api) {
           status: "pending",
           method: form.elements.method.value,
         });
-        delete state.reviewDrafts[pending.program];
+        if (state.reviewDrafts) delete state.reviewDrafts[pending.program];
         state.pendingReview = null;
         save();
       }
@@ -525,6 +495,7 @@ export function createReviews(api) {
       "my-reviews": mine,
     },
     click,
+    afterRender,
     reviewsFor,
     change,
     input,

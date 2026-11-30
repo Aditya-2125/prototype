@@ -1,5 +1,8 @@
 import { reviewFeed, accessLevel, renderReviewList, renderReviewStory, renderStoryInvite, renderGuestInvite, GUEST_PREVIEW } from "./src/review-access.js";
 import { renderInsightWeb } from "./src/insight-web.js";
+import { mountReviewFlow } from "./src/review-ui.js";
+import { APP_TARGETS } from "./src/review-data.js";
+import { sports as allSports } from "./src/onboarding.js";
 import { personas, signupFlow, profileFlow, renderStep, readValues, validateStep, syncConditional, installOnboardingControls, lookupLabel, profileFrom, questRoles, renderQuestBanner } from "./src/onboarding.js";
 
 const state = {
@@ -26,36 +29,34 @@ const panels = document.querySelectorAll(".app-panel");
 const toast = document.getElementById("toast");
 const toastMessage = document.getElementById("toast-message");
 const reviewModal = document.getElementById("review-modal");
-const reviewEntitySelect = document.getElementById("review-entity-select");
-const reviewRelationship = document.getElementById("review-relationship");
+let reviewFlow = null;
 const siteHeader = document.querySelector(".site-header");
 let toastTimer;
 
-function updateReviewRelationships(kind = "") {
-  let options = ["Parent / guardian", "Athlete", "Alumni"];
-  if (/tournament|league|event/i.test(kind)) options = ["Athlete / participant", "Parent / guardian", "Coach / team staff"];
-  if (/coach|trainer|agency|agent/i.test(kind)) options = ["Athlete / client", "Parent / guardian", "Organization partner"];
-  reviewRelationship.innerHTML = options.map((label) => `<option>${label}</option>`).join("");
-}
-
-function setReviewTarget(name = "", kind = "") {
-  state.reviewTarget = name;
-  state.reviewKind = kind;
-  reviewEntitySelect.value = name;
-  document.getElementById("review-title").textContent = name ? `Review ${name}` : "Write a verified review";
-  document.getElementById("review-target-kind").textContent = kind || "Choose from every verified entity on Chinstrap.";
-  document.getElementById("review-eligibility-target").textContent = name || "the selected entity";
-  updateReviewRelationships(kind);
-}
-
-function openReviewModal(name = "", kind = "") {
-  setReviewTarget(name, kind);
+/* Review writer: the shared multi-step flow (src/review-ui.js + review-engine.js). */
+function openReviewModal(name = "") {
+  const target = APP_TARGETS.find((t) => t.name === name);
+  state.reviewTarget = target?.name || "";
+  document.getElementById("review-title").textContent = target ? `Review ${target.name}` : "Write a verified review";
+  reviewFlow?.destroy();
+  reviewFlow = mountReviewFlow(document.getElementById("review-flow-host"), {
+    targets: APP_TARGETS,
+    targetId: target?.id,
+    profileSport: state.member?.profile?.sport || "",
+    allSports,
+    authorName: state.member?.name || "",
+    variant: "web",
+    scroller: reviewModal.querySelector(".modal"),
+    onCancel: closeReviewModal,
+    onSubmit: submitReview,
+  });
   reviewModal.classList.add("open");
   document.body.classList.add("modal-open");
-  requestAnimationFrame(() => (name ? reviewModal.querySelector("[data-rating]") : reviewEntitySelect).focus());
 }
 
 function closeReviewModal() {
+  reviewFlow?.destroy();
+  reviewFlow = null;
   reviewModal.classList.remove("open");
   document.body.classList.remove("modal-open");
 }
@@ -732,30 +733,23 @@ document.getElementById("message-form").addEventListener("submit", (event) => {
   showToast("Message sent to Northstar Admissions.");
 });
 
-document.getElementById("review-submit").addEventListener("click", () => {
-  if (!state.reviewTarget) {
-    reviewEntitySelect.focus();
-    showToast("Choose who or what you’re reviewing first.");
-    return;
-  }
+function submitReview(review) {
+  state.reviewTarget = review.targetName;
   closeReviewModal();
   const firstReview = !state.hasReviewed;
   state.hasReviewed = true;
+  (state.myReviews ||= []).unshift(review);
   renderReviews();
-  showToast(firstReview ? `Thanks for reviewing ${state.reviewTarget}. Every review is now unlocked for you.` : `Review for ${state.reviewTarget} saved. Verification is next.`);
+  showToast(firstReview ? `Thanks for reviewing ${review.targetName}. Every review is now unlocked for you.` : `Review for ${review.targetName} saved. Verification is next.`);
   if (state.member && !state.member.reviewDone) {
     state.member.reviewDone = true;
     renderHomeQuest();
     checkQuestReward();
   }
-});
+}
 
 document.getElementById("review-entity-search").addEventListener("input", filterReviewEntities);
 
-reviewEntitySelect.addEventListener("change", () => {
-  const option = reviewEntitySelect.selectedOptions[0];
-  setReviewTarget(reviewEntitySelect.value, option?.dataset.kind || "");
-});
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeReviewModal();

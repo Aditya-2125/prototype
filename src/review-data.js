@@ -1,4 +1,4 @@
-// Review content for the chinstrap.com replica's stronger review flow.
+// Review content shared by all three prototypes (Web, Mobile, Chinstrap.com).
 // Rating questions are the live site's REVIEW_QUESTIONS (chinstrap
 // src/config/settingConfig.js), unchanged so scores stay comparable.
 // Everything else (anchors, reason chips, prompts, facts) is new.
@@ -116,6 +116,16 @@ export const TARGETS = [
   { id: "coach-ana-silva", name: "Ana Silva", kind: "coach", meta: "Coach · Temple University", sport: "Swimming" },
   { id: "elite-sports-mgmt", name: "Elite Sports Management", kind: "agent", meta: "Agency · Philadelphia, PA" },
   { id: "keystone-state-games", name: "Keystone State Games", kind: "tournament", meta: "Tournament · Harrisburg, PA", sports: ["Basketball", "Soccer", "Track & field", "Swimming", "Volleyball", "Wrestling"] },
+];
+
+/** Review targets used by the Web and Mobile prototypes (same ids as their directories). */
+export const APP_TARGETS = [
+  { id: "northstar", name: "Northstar Academy", kind: "club", meta: "Club program · Chicago, IL", sports: ["Soccer", "Basketball"] },
+  { id: "midwest-state", name: "Midwest State University", kind: "college", meta: "University athletic program · Madison, WI", sports: ["Basketball", "American football", "Soccer", "Track & field", "Swimming", "Volleyball"] },
+  { id: "dav", name: "D.A.V High School", kind: "school", meta: "High school athletic program · Chicago, IL", sports: ["Basketball", "Soccer", "Track & field", "Tennis", "Volleyball"] },
+  { id: "maya", name: "Coach Maya Chen", kind: "coach", meta: "Coach · Soccer development · Illinois", sport: "Soccer" },
+  { id: "apex", name: "Apex Sports Agency", kind: "agent", meta: "Sports agency · National" },
+  { id: "showcase", name: "Chicago Fall ID Showcase", kind: "tournament", meta: "Tournament · Chicago, IL", sports: ["Soccer", "Basketball", "Volleyball"] },
 ];
 
 /** Reviews of these kinds are about one sport program, so sport is required. */

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="src/onboarding-fields.css" />
   <link rel="stylesheet" href="src/quest.css" />
   <link rel="stylesheet" href="src/review-access.css" />
+  <link rel="stylesheet" href="src/review-ui.css" />
   <link rel="stylesheet" href="src/feedback.css" />
   <link rel="stylesheet" href="src/landing-layout.css" />
   <link rel="stylesheet" href="src/insight-web.css" />
@@ -1032,8 +1033,8 @@
     </div>
   </section>
 
-  <div class="modal-wrap" id="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title">
-    <div class="modal">
+  <div class="modal-wrap" id="review-modal" role="dialog" aria-modal="true" aria-label="Write a review">
+    <div class="modal modal--review">
       <header>
         <div>
           <h2 id="review-title">Write a verified review</h2>
@@ -1041,50 +1042,7 @@
         </div><button class="icon-button" type="button" data-modal-close aria-label="Close"><i
             class="fa-solid fa-xmark"></i></button>
       </header>
-      <div class="review-target-picker">
-        <label for="review-entity-select">What are you reviewing?</label>
-        <div class="review-target-picker__control"><i class="fa-solid fa-magnifying-glass"></i><select id="review-entity-select" aria-describedby="review-target-kind">
-          <option value="">Choose a school, team, person, or event</option>
-          <optgroup label="Schools &amp; universities">
-            <option value="Midwest State University" data-kind="University athletic program">Midwest State University</option>
-            <option value="D.A.V High School" data-kind="High school athletic program">D.A.V High School</option>
-          </optgroup>
-          <optgroup label="Clubs &amp; travel teams">
-            <option value="Northstar Academy" data-kind="Club program">Northstar Academy</option>
-          </optgroup>
-          <optgroup label="Coaches, agents &amp; trainers">
-            <option value="Coach Maya Chen" data-kind="Coach">Coach Maya Chen</option>
-            <option value="Apex Sports Agency" data-kind="Sports agency">Apex Sports Agency</option>
-          </optgroup>
-          <optgroup label="Tournaments &amp; leagues">
-            <option value="Chicago Fall ID Showcase" data-kind="Tournament">Chicago Fall ID Showcase</option>
-          </optgroup>
-        </select><i class="fa-solid fa-chevron-down"></i></div>
-        <small id="review-target-kind">Choose from every verified entity on Chinstrap.</small>
-      </div>
-      <div class="eligibility"><i class="fa-solid fa-shield-halved"></i><span><strong>Eligibility check:</strong> We
-          verify your relationship with <b id="review-eligibility-target">the selected entity</b> before publication. Drafts save automatically in the full product.</span>
-      </div><label class="form-label">Overall experience</label>
-      <div class="rating-picker" role="radiogroup" aria-label="Rating"><button type="button" data-rating="1"
-          aria-label="1 star"><i class="fa-solid fa-star"></i></button><button type="button" data-rating="2"
-          aria-label="2 stars"><i class="fa-solid fa-star"></i></button><button type="button" data-rating="3"
-          aria-label="3 stars"><i class="fa-solid fa-star"></i></button><button type="button" data-rating="4"
-          aria-label="4 stars"><i class="fa-solid fa-star"></i></button><button type="button" data-rating="5"
-          aria-label="5 stars"><i class="fa-solid fa-star"></i></button></div>
-      <div class="form-grid"><label>Relationship<select id="review-relationship">
-            <option>Parent / guardian</option>
-            <option>Athlete</option>
-            <option>Alumni</option>
-          </select></label><label>Season<select>
-            <option>2025–26</option>
-            <option>2024–25</option>
-          </select></label><label class="span-2">Review title<input
-            placeholder="Summarize your experience" /></label><label class="span-2">What should another family
-          know?<textarea rows="5"
-            placeholder="Share specific details about coaching, communication, culture, cost, or development."></textarea></label>
-      </div>
-      <footer><button class="button button--secondary" type="button" data-modal-close>Save draft</button><button
-          class="button button--primary" id="review-submit" type="button">Continue to verification</button></footer>
+      <div id="review-flow-host"></div>
     </div>
   </div>
 
