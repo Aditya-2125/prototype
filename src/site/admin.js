@@ -11,7 +11,7 @@ import {
   load, getOrg, resetStore, submitClaim, approveClaim, rejectClaim, requestLetter, noteCall, inviteState,
   resendInvite, expireInvite, setSuspended, revokeOwnership, transferOwnership, saveOrgProfile, checkOfficialEmail,
   STATUS_LABEL, CLAIM_LABEL, INVITE_TTL_HOURS,
-} from "./org-store.js";
+} from "../org-store.js";
 import { badge, statusTone, claimTone, checkPanel, orgIcon } from "./org-claim.js";
 import { esc, icons, toast } from "./ui.js";
 

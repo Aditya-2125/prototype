@@ -1,6 +1,8 @@
 import { reviewFeed, accessLevel, renderReviewList, renderReviewStory, renderStoryInvite, renderGuestInvite, GUEST_PREVIEW } from "./src/review-access.js";
 import { renderInsightWeb } from "./src/insight-web.js";
 import { mountReviewFlow } from "./src/review-ui.js";
+import { mountOrg } from "./src/org-ui.js";
+import { orgOwnedBy } from "./src/org-store.js";
 import { APP_TARGETS } from "./src/review-data.js";
 import { sports as allSports } from "./src/onboarding.js";
 import { personas, signupFlow, profileFlow, renderStep, readValues, validateStep, syncConditional, installOnboardingControls, lookupLabel, profileFrom, questRoles, renderQuestBanner } from "./src/onboarding.js";
@@ -227,6 +229,34 @@ function showScreen(name, updateHash = true) {
   if (updateHash) history.pushState(null, "", name === "landing" ? "#home" : `#${name}`);
 }
 
+/* ---------- Organizations: verified ownership (shared with Mobile and Chinstrap.com) ---------- */
+let orgView = null;
+function openOrg(route = "claim", push = true) {
+  showScreen("org", false);
+  if (push) history.pushState(null, "", `#org/${route}`);
+  const host = document.getElementById("org-host");
+  if (orgView) orgView.update(route);
+  else orgView = mountOrg(host, {
+    route,
+    variant: "web",
+    scroller: document.scrollingElement,
+    go: (r) => openOrg(r),
+    exit: () => (state.isAuthenticated ? showPanel("dashboard") : showScreen("landing")),
+    user: () => ({ loggedIn: state.isAuthenticated, email: state.member?.email || "", name: state.member?.name || "" }),
+    signInOwner: ({ name, email }) => {
+      state.member = { role: "organization", email, name, profile: { fullName: name }, setupIndex: 0, profileDone: false, reviewDone: false, questDismissed: false, creditGranted: false };
+      state.isAuthenticated = true;
+      state.isGuest = false;
+      syncGuestPreviews();
+      updateMemberChrome();
+      renderHomeQuest();
+    },
+    onOwnerActive: () => { if (state.member) state.member.profileDone = true; renderHomeQuest(); },
+    toast: showToast,
+  });
+  window.scrollTo(0, 0);
+}
+
 function showPanel(name, updateHash = true) {
   if (!state.isAuthenticated && !(state.isGuest && guestPanels.has(name))) {
     state.pendingPanel = name;
@@ -357,7 +387,7 @@ function updateMemberChrome() {
   const name = m.profile.fullName || m.name;
   document.querySelector(".nav-profile strong").textContent = name;
   document.querySelector(".nav-profile .avatar").textContent = name.split(/[\s._-]+/).map((part) => part[0] || "").join("").slice(0, 2).toUpperCase();
-  document.querySelector(".nav-profile small").textContent = `${personas[m.role].label} · Free`;
+  document.querySelector(".nav-profile small").textContent = `${personas[m.role]?.label || "Organization owner"} · Free`;
 }
 
 /* ---------- B) In-app profile completion (inside the app shell, sidebar visible) ---------- */
@@ -366,6 +396,7 @@ const profileRoot = document.getElementById("profile-setup-root");
 
 function renderProfileSetup() {
   const m = state.member;
+  if (m?.role === "organization") { openOrg("owner-setup"); return; }
   if (!m) {
     profileRoot.innerHTML = '<p class="profile-setup__empty">Create an account to set up your profile.</p>';
     return;
@@ -431,6 +462,11 @@ function renderHomeQuest() {
       insight: 'data-panel="insight"',
       dismiss: "data-quest-dismiss",
     });
+    return;
+  }
+  if (m.role === "organization") {
+    const owned = orgOwnedBy(m.email);
+    root.innerHTML = owned?.status === "invited" ? `<button type="button" class="profile-nudge" data-org="owner-setup"><i class="fa-solid fa-building" aria-hidden="true"></i><span><strong>Finish setting up ${owned.name}</strong><small>Update its profile, sports and teams to make it active.</small></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>` : "";
     return;
   }
   // TODO(incentive): Coach / Agent / Organization need their own incentive. Do not reuse the Insight quest banner.
@@ -505,6 +541,7 @@ document.addEventListener("click", (event) => {
   if (demoLogin) authenticatePrototype();
 
   const roleChoice = event.target.closest("[data-ob-role]");
+  if (roleChoice && roleChoice.dataset.obRole === "organization") { openOrg("claim"); return; }
   if (roleChoice && !roleChoice.disabled) selectRole(roleChoice.dataset.obRole);
 
   const onboardingJump = event.target.closest("[data-onboarding-jump]");
@@ -598,6 +635,9 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  const orgLink = event.target.closest("[data-org]");
+  if (orgLink) { openOrg(orgLink.dataset.org); return; }
+  if (event.target.closest("[data-org-exit]")) { state.isAuthenticated ? showPanel("dashboard") : showScreen("landing"); return; }
   const reviewEntity = event.target.closest("[data-review-entity]");
   if (reviewEntity) openReviewModal(reviewEntity.dataset.reviewEntity, reviewEntity.dataset.reviewKind);
 
@@ -757,14 +797,16 @@ document.addEventListener("keydown", (event) => {
 
 window.addEventListener("popstate", () => {
   const route = location.hash.replace("#", "") || "home";
-  if (route === "home") showScreen("landing", false);
+  if (route.startsWith("org/")) openOrg(route.slice(4), false);
+  else if (route === "home") showScreen("landing", false);
   else if (route === "login") showScreen("login", false);
   else if (route === "onboarding") showScreen("onboarding", false);
   else showPanel(document.getElementById(`panel-${route}`) ? route : "dashboard", false);
 });
 
 const initialRoute = location.hash.replace("#", "") || "home";
-if (initialRoute === "home") showScreen("landing", false);
+if (initialRoute.startsWith("org/")) openOrg(initialRoute.slice(4), false);
+else if (initialRoute === "home") showScreen("landing", false);
 else if (initialRoute === "login") showScreen("login", false);
 else if (initialRoute === "onboarding") showScreen("onboarding", false);
 else showPanel(document.getElementById(`panel-${initialRoute}`) ? initialRoute : "dashboard", false);

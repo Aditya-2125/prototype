@@ -85,7 +85,8 @@ export const roleCards = [
   { id: 'parent', icon: 'people-roof', title: 'I’m a parent or guardian', copy: 'Support your athlete’s next chapter.' },
   { id: 'coach', icon: 'clipboard-user', title: 'I’m a coach or director', copy: 'Connect your team and verify your affiliation.' },
   { id: 'agent', icon: 'user-tie', title: 'I’m an agent or advisor', copy: 'Verify your business and grow your network.' },
-  { id: 'organization', icon: 'building', title: 'I represent an organization', copy: 'Organization accounts are coming soon.', unavailable: true },
+  // Organization accounts come from a verified claim: picking this card opens the claim flow (src/org-ui.js).
+  { id: 'organization', icon: 'building', title: 'I represent an organization', copy: 'Claim your school, college or club with your official email.' },
 ];
 
 /* ---------- Field and step definitions ---------- */

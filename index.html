@@ -17,13 +17,14 @@
   <link rel="stylesheet" href="src/quest.css" />
   <link rel="stylesheet" href="src/review-access.css" />
   <link rel="stylesheet" href="src/review-ui.css" />
+  <link rel="stylesheet" href="src/org-ui.css" />
   <link rel="stylesheet" href="src/feedback.css" />
   <link rel="stylesheet" href="src/landing-layout.css" />
   <link rel="stylesheet" href="src/insight-web.css" />
 </head>
 
 <body>
-  <header class="prototype-switch"><span>CHINSTRAP <b>PROTOTYPE</b></span><nav aria-label="Prototype platform"><a href="index.html" aria-current="page">Web</a><a href="mobile.html">Mobile</a><a href="site.html">Chinstrap.com</a></nav><small>Interactive prototype</small></header>
+  <header class="prototype-switch"><span>CHINSTRAP <b>PROTOTYPE</b></span><nav aria-label="Prototype platform"><a href="index.html" aria-current="page">Web</a><a href="mobile.html">Mobile</a><a href="site.html">Chinstrap.com</a></nav><a class="proto-admin-link" href="#org/admin/simulator">Admin &amp; simulator</a></header>
   <section class="screen active" id="screen-landing" aria-label="Chinstrap landing page">
     <header class="site-header">
       <div class="site-header__inner">
@@ -451,6 +452,11 @@
               class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div>
       </main>
     </div>
+  </section>
+
+  <section class="screen org-screen" id="screen-org" aria-label="Organizations on Chinstrap">
+    <header class="org-screen__bar"><button type="button" class="org-screen__logo" data-org-exit aria-label="Back to Chinstrap"><img src="assets/chinstrap-notch-logo-v2.png" alt="" /> <span>Chinstrap</span></button><span>Organizations</span></header>
+    <div class="org-screen__body" id="org-host"></div>
   </section>
 
   <section class="screen" id="screen-app" aria-label="Chinstrap web app">

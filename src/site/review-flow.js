@@ -14,7 +14,7 @@ import { renderPublic } from "./public.js";
 import { getSession, setSession } from "./store.js";
 import * as E from "../review-engine.js";
 import { DURATIONS, SEASONS, TARGETS, promptFor } from "../review-data.js";
-import { getOrg } from "./org-store.js";
+import { getOrg } from "../org-store.js";
 import { esc, icons, primaryButton, outlineButton, toast, sleep, asset } from "./ui.js";
 
 const KEY = "chinstrap-site-reviews-v1";

@@ -3,7 +3,7 @@
 import { esc, asset, icons, toast } from "./ui.js";
 import { getSession, setSession, firstName } from "./store.js";
 import { openReviewModal } from "./inapp.js";
-import { orgOwnedBy } from "./org-store.js";
+import { orgOwnedBy } from "../org-store.js";
 
 const pages = import.meta.glob("./pages/*.html", { query: "?raw", import: "default" });
 const cache = {};

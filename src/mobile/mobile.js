@@ -1,3 +1,5 @@
+import { mountOrg } from "../org-ui.js";
+import { orgOwnedBy } from "../org-store.js";
 import {
   journeys,
   personas,
@@ -471,6 +473,12 @@ function homeQuest() {
           },
           { variant: "mobile" }
         );
+  if (m.role === "organization") {
+    const owned = orgOwnedBy(state.profile.email);
+    return owned?.status === "invited"
+      ? `<button class="profile-nudge" data-go="org/owner-setup">${icon("building")}<span><strong>Finish setting up ${esc(owned.name)}</strong><small>Update its profile, sports and teams to make it active.</small></span>${icon("arrow-right")}</button>`
+      : "";
+  }
   // TODO(incentive): Coach / Agent / Organization need their own incentive. Do not reuse the Insight quest banner.
   return m.profileDone
     ? ""
@@ -1165,6 +1173,7 @@ function signedIn() {
   return ["signed-in", "onboarding"].includes(state.session?.mode);
 }
 const publicScreens = new Set([
+  "org",
   "home",
   "discover",
   "filters",
@@ -1664,6 +1673,7 @@ const titles = {
   chat: "Conversation",
   reviews: "Reviews",
   "write-review": "Write a review",
+  org: "Organizations",
   "review-story": "Review",
   verification: "Verification",
   settings: "Settings",
@@ -1755,6 +1765,31 @@ function onboardingFooter() {
       ? `<button class="text-button full" data-action="skip-onboarding">${step.skippable}</button>`
       : ""
   }`;
+}
+/* Organizations: verified ownership (shared with Web and Chinstrap.com via src/org-ui.js). */
+let orgView = null;
+function mountOrgScreen(screen) {
+  orgView?.destroy();
+  orgView = null;
+  if (screen !== "org") return;
+  const hostEl = main.querySelector("[data-org-host]");
+  if (!hostEl) return;
+  orgView = mountOrg(hostEl, {
+    route: decodeURIComponent(location.hash.slice(1)).replace(/^org\/?/, "") || "claim",
+    variant: "mobile",
+    scroller: main,
+    go: (r) => go(`org/${r}`),
+    exit: () => go(signedIn() ? "home" : "welcome"),
+    user: () => ({ loggedIn: signedIn(), email: state.profile?.email || "", name: state.profile?.name || "" }),
+    signInOwner: ({ name, email }) => {
+      state.profile = { ...state.profile, role: "organization", email, name, city: "", sport: "", position: "" };
+      state.member = { role: "organization", profileDone: false, reviewBaseline: state.reviews.length, questDismissed: false, creditGranted: false };
+      state.session = { mode: "signed-in", provider: "invite" };
+      save();
+    },
+    onOwnerActive: () => { if (state.member) state.member.profileDone = true; save(); },
+    toast,
+  });
 }
 function render(resetScroll = true) {
   checkQuestReward();
@@ -1886,6 +1921,7 @@ function render(resetScroll = true) {
     ...auth.screens,
     ...insightApp.screens,
     ...reviewApp.screens,
+    org: () => `<div class="org-mobile" data-org-host></div>`,
   };
   main.innerHTML = requiresAccount(screen, id)
     ? accountGate(screen)
@@ -1901,6 +1937,7 @@ function render(resetScroll = true) {
       )}${button("Create account", "signup", "text-button")}</div>`;
     });
   reviewApp.afterRender?.(screen, id);
+  mountOrgScreen(screen);
   if (screen === "discover") filterResults();
   if (screen === "onboarding") {
     const form = document.getElementById("onboarding-form");
@@ -2166,6 +2203,10 @@ document.addEventListener("click", (event) => {
     save();
     refresh();
     toast("Plan selected.");
+    return;
+  }
+  if (b.dataset.obRole === "organization") {
+    go("org/claim");
     return;
   }
   if (b.dataset.obRole) {

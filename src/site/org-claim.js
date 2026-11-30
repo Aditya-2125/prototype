@@ -13,7 +13,7 @@ import "./site-onboarding.css";
 import { locations, sports } from "../onboarding.js";
 import { renderPublic } from "./public.js";
 import { getSession, setSession } from "./store.js";
-import { load, getOrg, openClaimFor, checkOfficialEmail, submitClaim, withdrawClaim, addClaimLetter, STATUS_LABEL, CLAIM_LABEL } from "./org-store.js";
+import { load, getOrg, openClaimFor, checkOfficialEmail, submitClaim, withdrawClaim, addClaimLetter, STATUS_LABEL, CLAIM_LABEL } from "../org-store.js";
 import { esc, icons, primaryButton, outlineButton, toast, sleep, asset } from "./ui.js";
 
 const ORG_TYPES = ["High school", "College / university", "Club / academy", "Travel team", "Training facility", "Tournament / league"];

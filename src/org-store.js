@@ -8,7 +8,7 @@
 //   5 owner sets own password  6 owner onboarding  7 organization Active
 // Org statuses: unclaimed → invited → active (or suspended).
 // Passwords are never stored or shown to anyone, including the admin.
-import { organizations as protoOrgs } from "../onboarding.js";
+import { organizations as protoOrgs } from "./onboarding.js";
 
 const KEY = "chinstrap-site-orgs-v1";
 export const INVITE_TTL_HOURS = 72;

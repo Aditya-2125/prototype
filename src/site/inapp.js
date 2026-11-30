@@ -2,7 +2,7 @@
 // the profile-completion banner and the "leave a review" modal.
 import { questCopy, questRoles } from "../onboarding.js";
 import { getSession, setSession, firstName } from "./store.js";
-import { orgOwnedBy } from "./org-store.js";
+import { orgOwnedBy } from "../org-store.js";
 import { esc, icons, primaryButton, outlineButton, toast } from "./ui.js";
 
 /** Insert the Home banner at the top of Home's main content. */

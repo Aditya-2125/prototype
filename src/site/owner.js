@@ -6,7 +6,7 @@ import "./site-onboarding.css";
 import { locations, sports } from "../onboarding.js";
 import { renderPublic } from "./public.js";
 import { getSession, setSession, resetSession } from "./store.js";
-import { load, getOrg, inviteState, acceptInvite, saveOrgProfile, orgOwnedBy, STATUS_LABEL } from "./org-store.js";
+import { load, getOrg, inviteState, acceptInvite, saveOrgProfile, orgOwnedBy, STATUS_LABEL } from "../org-store.js";
 import { orgIcon, badge, statusTone } from "./org-claim.js";
 import { PASSWORD_RULES } from "./auth.js";
 import { esc, icons, input, primaryButton, outlineButton, toast, sleep, authShell, cardBody, bindReveal, asset } from "./ui.js";
