@@ -4,6 +4,8 @@
 import { renderLogin, renderForgot, renderSignup } from "./auth.js";
 import { renderProfileSetup } from "./profile-setup.js";
 import { renderOrgClaim } from "./org-claim.js";
+import { renderInvite, renderOwnerOnboarding, renderOwnerManage } from "./owner.js";
+import { renderAdmin } from "./admin.js";
 import { renderPublic } from "./public.js";
 import { mountHomeBanner } from "./inapp.js";
 import { getSession } from "./store.js";
@@ -55,6 +57,12 @@ async function route() {
   if (path === "/signup/role") return navigate("/signup", { replace: true });
   if (path === "/profile-setup") return (cleanup = await renderProfileSetup(root, ctx));
   if (path === "/organizations/claim") return (cleanup = await renderOrgClaim(root, ctx));
+  if (path === "/organizations/onboarding") return (cleanup = await renderOwnerOnboarding(root, ctx));
+  if (path === "/organizations/manage") return (cleanup = await renderOwnerManage(root, ctx));
+  const invite = path.match(/^\/invite\/([A-Za-z0-9_]+)$/);
+  if (invite) return (cleanup = renderInvite(root, ctx, invite[1]));
+  const admin = path.match(/^\/admin(?:\/([a-z]+))?$/);
+  if (admin) return (cleanup = await renderAdmin(root, ctx, admin[1] || ""));
   const roleMatch = path.match(/^\/signup\/role\/([a-z]+)$/);
   if (roleMatch && ROLES.includes(roleMatch[1])) {
     const s = getSession();

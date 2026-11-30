@@ -3,6 +3,7 @@
 import { esc, asset, icons, toast } from "./ui.js";
 import { getSession, setSession, firstName } from "./store.js";
 import { openReviewModal } from "./inapp.js";
+import { orgOwnedBy } from "./org-store.js";
 
 const pages = import.meta.glob("./pages/*.html", { query: "?raw", import: "default" });
 const cache = {};
@@ -83,6 +84,13 @@ function markActiveNav(page, path) {
   });
 }
 
+function menuLinks(s) {
+  const link = (href, label, dot = "#94a3b8") => `<a href="#${href}" class="flex items-center justify-between px-4 py-3 text-sm text-[#1D252F] hover:bg-gray-50">${esc(label)}${icons.dot(24, dot)}</a>`;
+  const owned = orgOwnedBy(s.email);
+  if (owned) return owned.status === "invited" ? link("/organizations/onboarding", `Finish setting up ${owned.name}`, "#3EE19E") : link("/organizations/manage", `Manage ${owned.name}`);
+  return (!s.profileDone ? link("/profile-setup", "Finish your profile", "#3EE19E") : "") + link("/organizations/claim", (s.orgClaims || []).length ? "Your organization claims" : "Claim your organization");
+}
+
 function applySession(page, ctx) {
   const s = getSession();
   if (!s.loggedIn) return;
@@ -92,7 +100,7 @@ function applySession(page, ctx) {
     const desktop = !!a.closest(".hidden.lg\\:flex");
     const wrap = document.createElement("div");
     wrap.className = "relative";
-    wrap.innerHTML = `<button type="button" data-profile-btn aria-label="Profile menu" class="${desktop ? "h-[42px] flex items-center gap-2 rounded-full border border-transparent bg-white pl-1 pr-3 text-sm font-medium text-[#1D252F] hover:border-[#3EE19E]/50" : "block p-0.5 rounded-full bg-linear-to-br from-[#EAF16F] to-[#3EE19E]"}"><span class="${desktop ? "w-9 h-9" : "w-8 h-8"} rounded-full bg-[image:var(--primary-gradient)] flex items-center justify-center text-xs font-bold text-black">${esc(initials)}</span>${desktop ? `<span>${esc(firstName(s) || "Profile")}</span>` : ""}</button><div data-profile-menu hidden class="absolute right-0 top-12 z-50 w-72 rounded-xl bg-white overflow-hidden shadow-xl border border-gray-100"><div class="px-4 py-3 border-b border-gray-100"><p class="font-semibold text-sm text-[#0F1217]">${esc(s.fullName || "Chinstrap member")}</p><p class="text-xs text-zinc-500 break-all">${esc(s.email)}</p></div>${!s.profileDone ? `<a href="#${s.role === "organization" ? "/organizations/claim" : "/profile-setup"}" class="flex items-center justify-between px-4 py-3 text-sm text-[#1D252F] hover:bg-gray-50">${s.role === "organization" ? "Claim or add your organization" : "Finish your profile"}${icons.dot(24, "#3EE19E")}</a>` : ""}${s.role !== "organization" || s.profileDone ? `<a href="#/organizations/claim" class="flex items-center justify-between px-4 py-3 text-sm text-[#1D252F] hover:bg-gray-50">${(s.orgClaims || []).length ? "Your organization claims" : "Claim or add an organization"}${icons.dot(24, "#94a3b8")}</a>` : ""}<button type="button" data-logout class="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50">Logout</button></div>`;
+    wrap.innerHTML = `<button type="button" data-profile-btn aria-label="Profile menu" class="${desktop ? "h-[42px] flex items-center gap-2 rounded-full border border-transparent bg-white pl-1 pr-3 text-sm font-medium text-[#1D252F] hover:border-[#3EE19E]/50" : "block p-0.5 rounded-full bg-linear-to-br from-[#EAF16F] to-[#3EE19E]"}"><span class="${desktop ? "w-9 h-9" : "w-8 h-8"} rounded-full bg-[image:var(--primary-gradient)] flex items-center justify-center text-xs font-bold text-black">${esc(initials)}</span>${desktop ? `<span>${esc(firstName(s) || "Profile")}</span>` : ""}</button><div data-profile-menu hidden class="absolute right-0 top-12 z-50 w-72 rounded-xl bg-white overflow-hidden shadow-xl border border-gray-100"><div class="px-4 py-3 border-b border-gray-100"><p class="font-semibold text-sm text-[#0F1217]">${esc(s.fullName || "Chinstrap member")}</p><p class="text-xs text-zinc-500 break-all">${esc(s.email)}</p></div>${menuLinks(s)}<button type="button" data-logout class="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50">Logout</button></div>`;
     a.replaceWith(wrap);
     const menu = wrap.querySelector("[data-profile-menu]");
     wrap.querySelector("[data-profile-btn]").onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; };

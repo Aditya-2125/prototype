@@ -2,6 +2,7 @@
 // the profile-completion banner and the "leave a review" modal.
 import { questCopy, questRoles } from "../onboarding.js";
 import { getSession, setSession, firstName } from "./store.js";
+import { orgOwnedBy } from "./org-store.js";
 import { esc, icons, primaryButton, outlineButton, toast } from "./ui.js";
 
 /** Insert the Home banner at the top of Home's main content. */
@@ -19,7 +20,7 @@ export function mountHomeBanner(page, ctx) {
   const hero = main.firstElementChild;
   if (hero) hero.after(wrap); else main.prepend(wrap);
   wrap.querySelector("[data-go=profile]")?.addEventListener("click", () => ctx.navigate("/profile-setup"));
-  wrap.querySelector("[data-go=claim]")?.addEventListener("click", () => ctx.navigate("/organizations/claim"));
+  wrap.querySelector("[data-go=owner-onboarding]")?.addEventListener("click", () => ctx.navigate("/organizations/onboarding"));
   wrap.querySelector("[data-go=review]")?.addEventListener("click", () => openReviewModal(ctx, () => { wrap.remove(); mountHomeBanner(page, ctx); }));
   wrap.querySelector("[data-go=insight]")?.addEventListener("click", () => toast.info("Your free Insight Athlete® credit is ready in the Chinstrap app."));
   wrap.querySelector("[data-go=dismiss]")?.addEventListener("click", () => { setSession({ questDismissed: true }); wrap.remove(); });
@@ -32,12 +33,11 @@ const closeBtn = `<button type="button" data-go="dismiss" aria-label="Hide" clas
 function bannerHtml(s) {
   if (s.questDismissed) return "";
   const name = firstName(s);
-  // Organization accounts: claim or create the listing they represent.
-  if (s.role === "organization") {
-    const claim = (s.orgClaims || [])[0];
-    if (claim && claim.status === "approved") return "";
-    if (claim) return card(`${closeBtn}<div class="flex flex-col gap-2 pr-10"><span class="text-xs font-bold tracking-widest text-[#DBEF76]">${claim.kind === "create" ? "NEW LISTING" : "ORGANIZATION CLAIM"} · UNDER REVIEW</span><h2 class="text-2xl sm:text-3xl font-bold">${esc(claim.orgName)} is with our team.</h2><div class="text-white/70 max-w-[720px]">We'll email ${esc(claim.email || s.email)} as soon as it's approved, usually within 1–2 business days.</div><div class="mt-2">${outlineButton("View status", { className: "!border-white !text-white", action: "" }).replace("<button", '<button data-go="claim"')}</div></div>`);
-    return card(`${closeBtn}<div class="flex flex-col gap-2 pr-10"><span class="text-xs font-bold tracking-widest text-[#DBEF76]">YOUR ORGANIZATION</span><h2 class="text-2xl sm:text-3xl font-bold">Claim your organization.</h2><div class="text-white/70 max-w-[720px]">Find your school, club or program to manage its profile and respond to reviews, or add it if it isn't listed yet.</div><div class="mt-2">${primaryButton("Claim or add your organization", { type: "button", className: "" }).replace("<button", '<button data-go="claim"')}</div></div>`);
+  // Organization owners (accounts created from a verified claim invite).
+  const owned = orgOwnedBy(s.email);
+  if (owned) {
+    if (owned.status !== "invited") return "";
+    return card(`${closeBtn}<div class="flex flex-col gap-2 pr-10"><span class="text-xs font-bold tracking-widest text-[#DBEF76]">VERIFIED OWNER · ONE STEP LEFT</span><h2 class="text-2xl sm:text-3xl font-bold">Finish setting up ${esc(owned.name)}.</h2><div class="text-white/70 max-w-[720px]">Update its profile, sports and teams to make it active on Chinstrap.</div><div class="mt-2">${primaryButton("Continue setup", { type: "button", className: "" }).replace("<button", '<button data-go="owner-onboarding"')}</div></div>`);
   }
   // Athlete + Parent: the Insight quest (complete profile + one review → free credit).
   if (questRoles.has(s.role)) {

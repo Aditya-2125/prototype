@@ -26,3 +26,21 @@ body.site-prototype .site-auth {
 body.site-prototype .lg\:hidden.sticky.top-0 {
   top: 52px;
 }
+
+body.site-prototype .proto-admin-link {
+  color: #d0f78a;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-decoration: none;
+  border: 1px solid #3a4a42;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-right: 110px;
+}
+body.site-prototype .proto-admin-link:hover {
+  background: #25332d;
+}
+@media (max-width: 960px) {
+  body.site-prototype .proto-admin-link { display: none; }
+}

@@ -195,7 +195,7 @@ const ROLE_CARDS = [
   { route: "coach", image: "/auth/svg/coach.png", title: "Athletic Director/Coach", description: "Build your presence, connect with athletes, and understand how your program is viewed by the athlete community." },
   { route: "parent", image: "/auth/svg/parent.png", title: "Parent / Guardian", description: "Follow your athlete's journey, review programs, and access trusted insights to support better sports decisions." },
   { route: "agent", image: "/auth/svg/agent.png", title: "Agent / Advisor", description: "Support athlete decisions, build trusted connections, and stay informed on program reputation and fit." },
-  { route: "organization", image: "/auth/svg/organization.png", title: "Organization", description: "Claim your school, club or program on Chinstrap, or add it if it isn't listed yet." },
+  { route: "organization", image: "/auth/svg/organization.png", title: "Organization", description: "Claim your school, college or club with your official email. Once we verify it, we send you an invite to set up access." },
 ];
 const ARTICLE = { athlete: "an athlete", coach: "a coach or athletic director", parent: "a parent or guardian", agent: "an agent or advisor", organization: "an organization" };
 
@@ -275,6 +275,8 @@ export function renderSignup(root, { navigate, query }) {
       form.onsubmit = (e) => {
         e.preventDefault();
         if (!st.role) { st.errors = { role: "Choose your role to continue." }; toast.warning("Please select a role to continue"); return draw(); }
+        // Organization accounts are created from a verified claim invite, not here.
+        if (st.role === "organization") return navigate("/organizations/claim");
         st.step = 1; draw();
       };
     } else if (step === "details") {
