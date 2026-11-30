@@ -101,19 +101,49 @@ export const FACTS = {
   ],
 };
 
+// sports: programs the organization runs (an owner's onboarding list wins
+// when present). A coach has one sport; agents and multi-sport events don't.
 export const TARGETS = [
-  { id: "roman-catholic-hs", name: "Roman Catholic High School", kind: "school", meta: "Organization · Philadelphia, PA" },
-  { id: "bonner-prendie", name: "Monsignor Bonner & Archbishop Prendergast HS", kind: "school", meta: "Organization · Drexel Hill, PA" },
-  { id: "la-salle-college-hs", name: "La Salle College High School", kind: "school", meta: "Organization · Wyndmoor, PA" },
-  { id: "acfamf", name: "acfamf", kind: "club", meta: "Travel team · Philadelphia, PA" },
-  { id: "northstar-academy", name: "Northstar Academy", kind: "club", meta: "Club / academy · Chicago, IL" },
-  { id: "temple-university", name: "Temple University", kind: "college", meta: "College · Philadelphia, PA" },
-  { id: "villanova-university", name: "Villanova University", kind: "college", meta: "College · Villanova, PA" },
-  { id: "coach-dana-whitfield", name: "Dana Whitfield", kind: "coach", meta: "Coach · La Salle College HS" },
-  { id: "coach-marcus-reed", name: "Marcus Reed", kind: "coach", meta: "Coach · Northstar Academy" },
+  { id: "roman-catholic-hs", name: "Roman Catholic High School", kind: "school", meta: "Organization · Philadelphia, PA", sports: ["Basketball", "American football", "Soccer", "Baseball", "Track & field", "Swimming", "Lacrosse"] },
+  { id: "bonner-prendie", name: "Monsignor Bonner & Archbishop Prendergast HS", kind: "school", meta: "Organization · Drexel Hill, PA", sports: ["American football", "Basketball", "Soccer", "Volleyball", "Softball", "Track & field", "Tennis"] },
+  { id: "la-salle-college-hs", name: "La Salle College High School", kind: "school", meta: "Organization · Wyndmoor, PA", sports: ["Basketball", "Soccer", "Swimming", "Tennis", "Lacrosse", "Baseball"] },
+  { id: "acfamf", name: "acfamf", kind: "club", meta: "Travel team · Philadelphia, PA", sports: ["American football"] },
+  { id: "northstar-academy", name: "Northstar Academy", kind: "club", meta: "Club / academy · Chicago, IL", sports: ["Soccer", "Basketball"] },
+  { id: "temple-university", name: "Temple University", kind: "college", meta: "College · Philadelphia, PA", sports: ["American football", "Basketball", "Soccer", "Track & field", "Swimming", "Tennis", "Volleyball", "Softball", "Lacrosse"] },
+  { id: "villanova-university", name: "Villanova University", kind: "college", meta: "College · Villanova, PA", sports: ["Basketball", "Track & field", "Swimming", "Soccer", "Volleyball", "Softball", "Lacrosse"] },
+  { id: "coach-dana-whitfield", name: "Dana Whitfield", kind: "coach", meta: "Coach · La Salle College HS", sport: "Basketball" },
+  { id: "coach-marcus-reed", name: "Marcus Reed", kind: "coach", meta: "Coach · Northstar Academy", sport: "Soccer" },
+  { id: "coach-ana-silva", name: "Ana Silva", kind: "coach", meta: "Coach · Temple University", sport: "Swimming" },
   { id: "elite-sports-mgmt", name: "Elite Sports Management", kind: "agent", meta: "Agency · Philadelphia, PA" },
-  { id: "keystone-state-games", name: "Keystone State Games", kind: "tournament", meta: "Tournament · Harrisburg, PA" },
+  { id: "keystone-state-games", name: "Keystone State Games", kind: "tournament", meta: "Tournament · Harrisburg, PA", sports: ["Basketball", "Soccer", "Track & field", "Swimming", "Volleyball", "Wrestling"] },
 ];
+
+/** Reviews of these kinds are about one sport program, so sport is required. */
+export const SPORT_REQUIRED = new Set(["school", "college", "club"]);
+
+// ---------------------------------------------------------------- team vs. individual sports
+// Individual sports are judged on event entries, times and results, not
+// minutes on the field. The question keys and meanings stay the same, so
+// scores remain comparable across sports; only the wording adapts.
+export const INDIVIDUAL_SPORTS = new Set(["Track & field", "Swimming", "Tennis", "Wrestling", "Golf", "Cross country", "Gymnastics", "Diving"]);
+export const isIndividual = (sport) => INDIVIDUAL_SPORTS.has(sport);
+
+/** Individual-sport wording for questions whose team phrasing doesn't fit. */
+export const INDIVIDUAL_QUESTION = {
+  transparency: "How transparent was the program about event entries, lineups and roles?",
+  officiating: "How fair and accurate were the officials, timing and judging?",
+};
+
+export const INDIVIDUAL_REASONS = {
+  development: [["Technique work", "Individual training plan", "Strength & conditioning", "Race / match strategy", "Competitive practices"], ["Little coaching", "Same workouts every day", "No feedback", "Uneven coaching attention", "Injury management"]],
+  transparency: [["Event selection explained", "Lineup spots earned on results", "Open-door policy"], ["Event entries never explained", "Surprise lineup changes", "Told one thing, did another"]],
+  officiating: [["Accurate timing", "Consistent judging", "Professional officials"], ["Timing errors", "Inconsistent judging", "Unsafe conditions allowed"]],
+};
+
+/** Individual-sport wording for facts. */
+export const INDIVIDUAL_FACTS = {
+  playingTime: ["Event entries compared with what was promised", ["More than promised", "As promised", "Fewer than promised", "Nothing was promised"]],
+};
 
 /** Tailored prompt for the written part, based on the scores given. */
 export function promptFor(kind, ratings) {
