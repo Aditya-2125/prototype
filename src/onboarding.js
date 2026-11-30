@@ -560,7 +560,7 @@ export function profileFrom(role, values) {
 /* Coach, Agent and Organization need their own incentive. TODO: design a separate hook; do not reuse this banner. */
 export const questRoles = new Set(['athlete', 'parent']);
 
-const questCopy = {
+export const questCopy = {
   athlete: {
     eyebrow: 'ROOKIE QUEST',
     headline: 'Find out where you’d actually make the roster.',

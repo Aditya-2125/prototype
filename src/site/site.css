@@ -1,0 +1,28 @@
+/* chinstrap.com replica: the live site's compiled stylesheets, copied verbatim. */
+@import "./vendor/3ff2489eee79229f.css"; /* Aeonik font faces */
+@import "./vendor/df8756eff4a261cd.css"; /* Tailwind build (globals) */
+@import "./vendor/6da37d1d81c8bf7e.css"; /* Input.module.css */
+@import "./vendor/112efd718ee61237.css"; /* LegalPolicyPage.module.css */
+@import "./vendor/92775ae1698e5da0.css"; /* Leaflet */
+@import "./site-inapp.css"; /* utilities for the new in-app screens */
+
+/* Prototype chrome: keep the switch bar above the replica and offset the
+   live site's own sticky/fixed elements by its 52px height. */
+body.site-prototype {
+  font-family: var(--font-aeonik), ui-sans-serif, system-ui, sans-serif;
+}
+body.site-prototype .prototype-switch {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-sizing: border-box;
+}
+body.site-prototype .prototype-switch nav a {
+  width: auto;
+  padding: 0 14px;
+  min-width: 90px;
+}
+body.site-prototype .site-auth {
+  min-height: calc(100dvh - 52px);
+}
+body.site-prototype .lg\:hidden.sticky.top-0 {
+  top: 52px;
+}

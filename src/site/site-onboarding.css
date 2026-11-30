@@ -1,0 +1,32 @@
+/* The shared onboarding engine (src/onboarding.js) drawn in chinstrap.com's
+   own form language: Aeonik, zinc-300 inputs, 8px radius, #10B772 accents. */
+.site-ob { font-family: var(--font-aeonik), ui-sans-serif, system-ui, sans-serif; color: #171717; }
+.site-ob h2 { font-size: 24px; font-weight: 700; line-height: 1.2; outline: none; }
+.site-ob h2 + p { margin-top: 6px; color: #71717a; font-size: 14px; }
+.site-ob-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; margin-top: 22px; }
+@media (max-width: 640px) { .site-ob-grid { grid-template-columns: minmax(0, 1fr); } }
+.site-ob .ob-field { gap: 4px; }
+.site-ob .ob-field > label, .site-ob .ob-label { font-size: 14px; font-weight: 700; color: #171717; }
+.site-ob .ob-optional { color: #a1a1aa; font-weight: 400; opacity: 1; }
+.site-ob .ob-error { color: #ef4444; font-size: 14px; font-weight: 400; }
+.site-ob .ob-hint { color: #a1a1aa; font-size: 13px; font-weight: 400; }
+.site-ob input[type="text"], .site-ob input[type="email"], .site-ob input[type="date"], .site-ob input[type="password"], .site-ob select {
+  width: 100%; min-height: 44px; padding: 6px 16px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff;
+  color: #171717; font: inherit; font-size: 16px; line-height: 1.5; appearance: none;
+}
+.site-ob select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2371717a' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 40px; }
+.site-ob input::placeholder { color: #71717a; }
+.site-ob input:focus, .site-ob select:focus { border-color: #22c55e; outline: 2px solid #438e64; outline-offset: 2px; }
+.site-ob .ob-grid [aria-invalid="true"] { border-color: #ef4444 !important; box-shadow: none !important; }
+.site-ob input[type="file"] { padding: 14px; border: 1.5px dashed #d4d4d8; border-radius: 12px; background: #fafafa; font-size: 14px; width: 100%; }
+.site-ob .ob-search > i { color: #a1a1aa; }
+.site-ob .ob-options { border-color: #e4e4e7; border-radius: 12px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / .1), 0 8px 10px -6px rgb(0 0 0 / .1); }
+.site-ob .ob-options li { color: #171717; font-size: 14px; font-weight: 600; }
+.site-ob .ob-options li small { color: #71717a; font-size: 12px; font-weight: 400; }
+.site-ob .ob-options li:hover, .site-ob .ob-options li[aria-selected="true"] { background: #f0fdf4; }
+.site-ob .ob-segmented label { min-height: 44px; border: 2px solid #e5e7eb; border-radius: 16px; font-size: 14px; font-weight: 600; }
+.site-ob .ob-segmented label:has(input:checked) { border-color: #10B772; background: #f0fdf4; box-shadow: 0 0 0 3px rgb(16 183 114 / .15); }
+.site-ob .ob-grid .ob-segmented input[type="radio"] { accent-color: #10B772; }
+.site-ob .ob-link-button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border: 1px solid #000; border-radius: 999px; background: transparent; font-size: 14px; cursor: pointer; }
+.site-ob .ob-link-button:disabled { border-color: #10B772; color: #10B772; cursor: default; }
+.site-ob .ob-text-button { margin-top: 10px; border: 0; background: none; color: #10B772; font-size: 14px; cursor: pointer; }

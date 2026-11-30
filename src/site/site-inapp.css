@@ -1,0 +1,25 @@
+/* Utilities used by the new in-app screens (Home banner, profile setup,
+   organization claim) that the live chinstrap.com build doesn't include.
+   Nothing here overrides a live class. */
+.bg-\[\#0F1217\] { background-color: #0f1217; }
+.text-white\/70 { color: rgb(255 255 255 / .7); }
+.text-white\/60 { color: rgb(255 255 255 / .6); }
+.text-white\/40 { color: rgb(255 255 255 / .4); }
+.-mt-2 { margin-top: -.5rem; }
+.max-w-\[160px\] { max-width: 160px; }
+.max-w-\[560px\] { max-width: 560px; }
+.border-\[\#F6D58E\] { border-color: #f6d58e; }
+.divide-zinc-100 > :not(:last-child) { border-bottom: 1px solid #f4f4f5; }
+@media (width >= 40rem) {
+  .sm\:items-center { align-items: center; }
+  .sm\:justify-between { justify-content: space-between; }
+  .sm\:w-40 { width: 10rem; }
+  .sm\:p-12 { padding: 3rem; }
+}
+@media (width >= 64rem) {
+  .lg\:grid-cols-\[1fr_auto\] { grid-template-columns: 1fr auto; }
+  .lg\:flex-col { flex-direction: column; }
+  .lg\:items-start { align-items: flex-start; }
+  .lg\:text-4xl { font-size: 2.25rem; line-height: 1.1; }
+  .lg\:pr-0 { padding-right: 0; }
+}
