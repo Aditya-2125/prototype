@@ -6,6 +6,7 @@ import { renderProfileSetup } from "./profile-setup.js";
 import { renderOrgClaim } from "./org-claim.js";
 import { renderInvite, renderOwnerOnboarding, renderOwnerManage } from "./owner.js";
 import { renderAdmin } from "./admin.js";
+import { renderReviewFlow } from "./review-flow.js";
 import { renderPublic } from "./public.js";
 import { mountHomeBanner } from "./inapp.js";
 import { getSession } from "./store.js";
@@ -73,6 +74,7 @@ async function route() {
     const mod = await load();
     return (cleanup = mod.render(root, ctx));
   }
+  if (path === "/reviews/write") return (cleanup = await renderReviewFlow(root, ctx));
   if (/^\/reviews\/[^/]+$/.test(path)) return (cleanup = await renderPublic(root, "review-detail", ctx));
   if (/^\/explore\/organization/.test(path)) return (cleanup = await renderPublic(root, "explore-organization", ctx));
   const page = PUBLIC[path] || "home";
