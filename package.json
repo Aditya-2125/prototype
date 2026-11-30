@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test:mobile": "node tests/mobile-browser.mjs",
-    "test:onboarding": "node tests/onboarding-browser.mjs"
+    "test:onboarding": "node tests/onboarding-browser.mjs",
+    "ship": "node scripts/ship.mjs"
   },
   "dependencies": {
     "vite": "6.4.2"

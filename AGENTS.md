@@ -6,6 +6,8 @@ Before making substantial visual changes, use the Product Design plugin's `get-c
 
 When implementing from a selected generated mock, treat that image as the source of truth for layout, component anatomy, density, spacing, color, typography, visible content, and hierarchy.
 
+Publishing is automatic and needs no extra approval: once a change is verified locally (running in the browser, no console errors), commit it and run `npm run ship`. It builds, runs `test:sites`, refuses uncommitted changes, then pushes to `origin` `main` (fast-forward only) and the current branch. Vercel (`chinstrap-prototype`) is connected to `origin` and deploys `main` to https://chinstrap-prototype.vercel.app. No pull requests. Never force-push.
+
 Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` intact so the same local prototype can be handed to Sites. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.
 
 ## Durable prototype direction
